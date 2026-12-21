@@ -6,16 +6,18 @@ import { createKeyboardAudio } from './audio';
 export const keyboardNode: NodeDefinition = {
   type: 'keyboard',
   label: 'Keyboard / MIDI In',
-  description: 'Pitch, gate, velocity and aftertouch from the on-screen keyboard or MIDI.',
+  description:
+    'Pitch, gate, trigger, velocity and aftertouch from the on-screen keyboard or MIDI. Trig pulses on every note-on (even legato) for envelope Retrig.',
   category: 'io',
   icon: Piano,
-  keywords: ['midi', 'note', 'input', 'keys', 'gate', 'pitch'],
+  keywords: ['midi', 'note', 'input', 'keys', 'gate', 'pitch', 'trigger'],
   defaultDomain: 'voice',
   singleton: true,
   inputs: [],
   outputs: [
     port('pitch', 'Pitch', 'pitch'),
     port('gate', 'Gate', 'gate'),
+    port('trigger', 'Trig', 'gate'),
     port('velocity', 'Velocity', 'control'),
     port('aftertouch', 'Aftertouch', 'control'),
   ],

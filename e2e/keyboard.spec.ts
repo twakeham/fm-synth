@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { enableAudio, expectPeakNear, expectSilent, getLevel } from './helpers/audio';
+import {
+  enableAudio,
+  expectAudible,
+  expectPeakNear,
+  expectSilent,
+  getLevel,
+} from './helpers/audio';
 import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
 import { runCommand } from './helpers/shell';
 
@@ -20,6 +26,8 @@ async function buildPlayablePatch(page: Page, control: 'gate' | 'velocity' | 'en
   const vca = await addNode(page, 'gain');
   await wire(page, kb, 'pitch', op, 'pitch');
   await wire(page, op, 'out', vca, 'in');
+  // Wire the output before adding the (tall) envelope, which may land over its socket.
+  await wire(page, vca, 'out', await nodeId(page, 'output'), 'in');
   if (control === 'envelope') {
     const env = await addNode(page, 'envelope');
     await wire(page, kb, 'gate', env, 'gate');
@@ -27,7 +35,8 @@ async function buildPlayablePatch(page: Page, control: 'gate' | 'velocity' | 'en
   } else {
     await wire(page, kb, control, vca, 'gain');
   }
-  await wire(page, vca, 'out', await nodeId(page, 'output'), 'in');
+  // A drag that misses its socket fails silently; catch it here rather than as silence later.
+  expect((await getGraph(page)).edges).toHaveLength(control === 'envelope' ? 5 : 4);
   await nodeEl(page, vca).getByRole('slider', { name: 'Gain / VCA Gain' }).focus();
   await page.keyboard.press('Home');
 }
@@ -112,6 +121,33 @@ test('an ADSR envelope holds the note at its sustain level and releases it', asy
 
   await page.mouse.up();
   await expectSilent(page);
+});
+
+test('Keyboard Trig into ADSR Retrig re-attacks legato notes', async ({ page }) => {
+  await buildPlayablePatch(page, 'envelope');
+  const env = await nodeId(page, 'envelope');
+  // Deselect first: the selected envelope's wires are raised above the Keyboard's sockets.
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
+  await wire(page, await nodeId(page, 'keyboard'), 'trigger', env, 'retrigger');
+  expect((await getGraph(page)).edges).toHaveLength(6);
+  // Zero sustain: a held note dies away, so only a re-attack can be heard. A
+  // longer decay (~1.3 s) keeps each attack audible long enough to poll reliably.
+  await page.getByRole('slider', { name: 'ADSR Envelope Sustain' }).focus();
+  await page.keyboard.press('Home');
+  await page.getByRole('slider', { name: 'ADSR Envelope Decay' }).focus();
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('PageUp');
+
+  await page.evaluate(() => window.__fmTest!.noteOn(60));
+  await expectAudible(page);
+  await expectSilent(page);
+  // Legato: C is still held, so the gate stays high; only Trig restarts the envelope.
+  await page.evaluate(() => window.__fmTest!.noteOn(64));
+  await expectAudible(page);
+  await page.evaluate(() => {
+    window.__fmTest!.noteOff(64);
+    window.__fmTest!.noteOff(60);
+  });
 });
 
 test('a gate can be watched on a scope', async ({ page }) => {

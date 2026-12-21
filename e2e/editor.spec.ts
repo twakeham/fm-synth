@@ -95,8 +95,8 @@ test.describe('connections', () => {
 
   test('draws parameter modulation edges dashed', async ({ page }) => {
     const op = await addNode(page, 'operator');
-    const env = await addNode(page, 'envelope');
-    await dragWire(page, handle(page, env, 'out', 'source'), handle(page, op, 'level', 'target'));
+    const mod = await addNode(page, 'constant');
+    await dragWire(page, handle(page, mod, 'out', 'source'), handle(page, op, 'level', 'target'));
     await expect(page.locator('.typed-edge.is-modulation.port-control')).toHaveCount(1);
     expect((await getGraph(page)).edges[0]?.amount).toBe(1);
   });

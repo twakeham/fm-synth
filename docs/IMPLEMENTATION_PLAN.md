@@ -166,7 +166,7 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview
   - `notes.ts` holds the `NoteEvent` types and note maths.
   - `noteBus.ts` is the `NoteBus` hub. It tracks held notes and exposes a stable snapshot for UIs.
   - `monoStack.ts` is the last-note-priority stack with legato fallback.
-- **Keyboard / MIDI In audio:** `ConstantSourceNode`s for pitch, gate, velocity and aftertouch.
+- **Keyboard / MIDI In audio:** `ConstantSourceNode`s for pitch, gate, trig (added later), velocity and aftertouch.
   - Pitch starts at A4 (440 Hz). Transpose is in semitones.
   - Releasing the top note returns to the previous held one, and the gate stays open.
 - **Engine:** handles can implement `onNote`. `AudioGraphRuntime.dispatchNote` delivers events, and `bindAudio` forwards NoteBus → engine.
@@ -219,6 +219,15 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview
   - The envelope param specs now live in `envelope/params.ts`, shared by the definition and the graph.
 - 🧪 Layout ordering and bounds, handle positions, curve paths, pointer-tracking drags, sustain from vertical drags, clamping, fine factor, reset values.
 - 🌐 Attack and release drags, decay/sustain drag, Shift fine drag, double-click reset, readout, no node movement while dragging, redraw on knob or curve change, and the hide/show toggles for scope and envelope.
+
+### Keyboard Trig output ✅
+
+- **Trig** is a gate output on the Keyboard node. It pulses high for 5 ms on every note-on, including legato notes where Gate stays high. It doesn't fire on release or on the fallback to a held note.
+- Wire Keyboard Trig → ADSR Retrig to re-attack every note while playing legato.
+- If a note-on arrives while the previous pulse is still high, Trig drops for one sample so each note gets its own rising edge.
+- 🔊 Pulse width and one edge per note (legato included, none on release). Two notes inside one pulse give two edges; the test fails without the dip. Trig → Retrig re-attacks a legato note, and without it the note stays silent.
+- 🌐 With sustain at 0, a held note dies away and the next legato note is heard again through Trig → Retrig.
+- e2e note: patch-building helpers now assert their wire count, and wire the Output before adding the tall envelope node, whose placement can cover sockets.
 
 ## Phase 5 — FM essentials & modulation sources
 

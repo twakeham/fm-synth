@@ -70,4 +70,19 @@ describe('ADSR envelope worklet', () => {
     const [held] = await steps(graph, [[on(60)]]);
     expect(at(held!, 0.25)).toBeCloseTo(0.3, 2);
   });
+
+  it.each([
+    ['re-attacks', true],
+    ['does not re-attack', false],
+  ])('%s a legato note when Keyboard Trig drives Retrig: %s', async (_, wired) => {
+    // Zero sustain, so a held note decays to silence and only a re-attack is audible.
+    const graph = envelopeGraph(
+      { sustain: 0, decay: 0.02 },
+      { edges: wired ? [wire('kb.trigger', 'env.retrigger')] : [] },
+    );
+    const [, held, legato] = await steps(graph, [[], [on(60)], [on(64)]]);
+    expect(peak(held!.subarray(-1000))).toBeLessThan(1e-3);
+    if (wired) expect(peak(legato!)).toBeGreaterThan(0.9);
+    else expect(peak(legato!)).toBeLessThan(1e-3);
+  });
 });
