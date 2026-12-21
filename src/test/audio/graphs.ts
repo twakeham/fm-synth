@@ -53,12 +53,18 @@ export const noteOn = (note: number, velocity = 1): NoteEvent => ({
 });
 export const noteOff = (note: number): NoteEvent => ({ kind: 'noteOff', note, source: 'test' });
 
+/** One render quantum: OfflineAudioContext can only suspend on these boundaries. */
+const QUANTUM_SECONDS = 128 / TEST_SAMPLE_RATE;
+/** How often note generators (Arpeggiator) are ticked during renders, like the engine's 25 ms. */
+const TICK_SECONDS = 20 * QUANTUM_SECONDS;
+
 /**
  * Renders `graph` for `stepSeconds` per step; before each step's audio, the
  * step's note events are dispatched (via OfflineAudioContext.suspend) and
- * idle voices are collected. `onStep` runs at each step boundary after the
- * events. Returns each step's samples, minus the first `skipSeconds`
- * (limiter settling).
+ * idle voices are collected. Between steps, note generators are ticked about
+ * every 27 ms, as the engine's scheduler does. `onStep` runs at each step
+ * boundary after the events. Returns each step's samples, minus the first
+ * `skipSeconds` (limiter settling).
  */
 export async function renderNoteSteps(
   graph: Graph,
@@ -74,24 +80,38 @@ export async function renderNoteSteps(
   } = {},
 ): Promise<Float32Array[]> {
   const SR = TEST_SAMPLE_RATE;
+  const total = steps.length * stepSeconds;
   const ctx = new OfflineAudioContext({
     numberOfChannels: 1,
-    length: Math.round(steps.length * stepSeconds * SR),
+    length: Math.round(total * SR),
     sampleRate: SR,
   });
   await loadWorklets(ctx);
   const runtime = new AudioGraphRuntime(ctx, ctx.destination, { fadeTime: 0 });
   runtime.update(graph);
   steps[0]!.forEach((e) => runtime.dispatchNote(e));
+  runtime.tickNotes();
   onStep?.(runtime, 0);
-  steps.slice(1).forEach((events, i) => {
-    void ctx.suspend((i + 1) * stepSeconds).then(() => {
+
+  // Suspend points (in render quanta): step boundaries, plus regular ticks.
+  const quantum = (seconds: number) => Math.round(seconds / QUANTUM_SECONDS);
+  const stepAt = new Map(steps.slice(1).map((_, i) => [quantum((i + 1) * stepSeconds), i + 1]));
+  const points = new Set(stepAt.keys());
+  for (let t = TICK_SECONDS; t < total; t += TICK_SECONDS) points.add(quantum(t));
+  for (const point of points) {
+    if (point <= 0 || point * QUANTUM_SECONDS >= total) continue;
+    void ctx.suspend(point * QUANTUM_SECONDS).then(() => {
+      const step = stepAt.get(point);
       runtime.collectIdleVoices();
-      events.forEach((e) => runtime.dispatchNote(e));
-      onStep?.(runtime, i + 1);
+      if (step !== undefined) {
+        steps[step]!.forEach((e) => runtime.dispatchNote(e));
+        onStep?.(runtime, step);
+      }
+      // Each step's events count as one chord: generators tick after all of them.
+      runtime.tickNotes();
       return ctx.resume();
     });
-  });
+  }
   const samples = (await ctx.startRendering()).getChannelData(0);
   const len = Math.round(stepSeconds * SR);
   return steps.map((_, i) =>

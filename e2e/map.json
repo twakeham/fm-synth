@@ -42,5 +42,6 @@
   "src/ui/keyboard/": ["e2e/keyboard.spec.ts"],
   "src/nodes/keyboard/": ["e2e/keyboard.spec.ts"],
   "src/nodes/envelope/": ["e2e/keyboard.spec.ts", "e2e/envelope.spec.ts"],
-  "src/nodes/chord/": ["e2e/chord.spec.ts"]
+  "src/nodes/chord/": ["e2e/chord.spec.ts"],
+  "src/nodes/arp/": ["e2e/arp.spec.ts"]
 }

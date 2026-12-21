@@ -121,7 +121,10 @@ export class VoicePool {
   private dispatchPoly(event: NoteEvent, time: number): void {
     if (event.kind === 'noteOn') {
       const { voice, previous } = this.allocator.noteOn(event.note)!;
-      if (previous !== null) {
+      // A released voice's gate is already down by `time` unless its release is still ahead.
+      const releasedAt = this.releasedAt.get(voice);
+      const gateUp = previous !== null && (releasedAt === undefined || releasedAt > time);
+      if (gateUp) {
         // Drop the gate briefly so envelopes re-attack from where they are (no click).
         this.host.deliver(voice, { kind: 'noteOff', note: previous, time, source: event.source });
         this.host.deliver(voice, { ...event, time: time + STEAL_GAP });

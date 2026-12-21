@@ -65,6 +65,11 @@ export const createKeyboardAudio: AudioFactory = ({ ctx }, params) => {
             ? stack.release(event.note)
             : (stack.clear(), null);
       if (current) {
+        if (event.kind === 'noteOn') {
+          // A voice can be re-used before an earlier note's scheduled release
+          // (arpeggios, sequences); that stale release must not cut this note.
+          for (const source of [pitch, velocity, gate]) source.offset.cancelScheduledValues(time);
+        }
         lastNote = current.note;
         setPitch(time);
         velocity.offset.setValueAtTime(current.velocity, time);

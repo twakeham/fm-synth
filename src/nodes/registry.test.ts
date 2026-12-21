@@ -22,6 +22,7 @@ const V1_TYPES = [
   'math',
   'comment',
   'chord',
+  'arp',
 ];
 
 describe('node registry', () => {

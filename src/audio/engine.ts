@@ -17,8 +17,13 @@ export interface EngineState {
 }
 
 export const ANALYSER_FFT_SIZE = 8192;
-/** How often released voices are checked for silence so they can be reused. */
-const VOICE_COLLECT_MS = 25;
+/**
+ * Scheduler period: note generators (Arpeggiator) top up their look-ahead and
+ * released voices are checked for silence so they can be reused.
+ */
+const SCHEDULER_MS = 25;
+/** Chord window: how long after a key press note generators wait for other keys of a chord. */
+const NOTE_BATCH_MS = 10;
 
 export interface AudioEngineOptions {
   registry?: NodeRegistry;
@@ -56,7 +61,8 @@ const nextFrame = (callback: () => void) => {
 export class AudioEngine {
   private context: AudioContext | null = null;
   private ready: Promise<void> | null = null;
-  private voiceTimer: ReturnType<typeof setInterval> | null = null;
+  private scheduler: ReturnType<typeof setInterval> | null = null;
+  private noteBatch: ReturnType<typeof setTimeout> | null = null;
   private runtime: AudioGraphRuntime | null = null;
   private analyser: AnalyserNode | null = null;
   private graph: Graph | null = null;
@@ -136,9 +142,19 @@ export class AudioEngine {
     return this.runtime?.getHandle(nodeId)?.analysers ?? null;
   }
 
-  /** Plays a note event through the live graph (ignored until audio has started). */
+  /**
+   * Plays a note event through the live graph (ignored until audio has
+   * started). Note generators (the Arpeggiator) are ticked shortly after, so
+   * keys of a chord pressed within a few ms of each other start together.
+   */
   handleNote(event: NoteEvent): void {
-    this.runtime?.dispatchNote(event);
+    if (!this.runtime) return;
+    this.runtime.dispatchNote(event);
+    if (this.noteBatch) return;
+    this.noteBatch = setTimeout(() => {
+      this.noteBatch = null;
+      this.runtime?.tickNotes();
+    }, NOTE_BATCH_MS);
   }
 
   getAnalyser(): AnalyserNode | null {
@@ -165,8 +181,10 @@ export class AudioEngine {
   }
 
   async dispose(): Promise<void> {
-    if (this.voiceTimer) clearInterval(this.voiceTimer);
-    this.voiceTimer = null;
+    if (this.scheduler) clearInterval(this.scheduler);
+    if (this.noteBatch) clearTimeout(this.noteBatch);
+    this.scheduler = null;
+    this.noteBatch = null;
     this.runtime?.clear();
     await this.context?.close();
     this.context = null;
@@ -196,7 +214,10 @@ export class AudioEngine {
       registry: this.registry,
       onVoicesChange: (voices) => this.setState({ voices }),
     });
-    this.voiceTimer = setInterval(() => this.runtime?.collectIdleVoices(), VOICE_COLLECT_MS);
+    this.scheduler = setInterval(() => {
+      this.runtime?.tickNotes();
+      this.runtime?.collectIdleVoices();
+    }, SCHEDULER_MS);
     this.sync();
   }
 

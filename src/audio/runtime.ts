@@ -48,6 +48,12 @@ export interface RuntimeOptions {
 }
 
 export const DEFAULT_FADE_TIME = 0.005;
+/**
+ * How far ahead (s) note generators schedule events. Covers the engine's
+ * 25 ms tick plus main-thread jitter; it's also the most an arpeggio can run
+ * on after its keys are released.
+ */
+export const NOTE_LOOKAHEAD = 0.075;
 /** Extra wall-clock margin before tearing down faded-out audio nodes (fade lands at 2× fadeTime). */
 const TEARDOWN_MARGIN_MS = 30;
 
@@ -169,13 +175,36 @@ export class AudioGraphRuntime {
   }
 
   /**
-   * Plays a note event on the voices, through the note processors (e.g. Chord)
-   * connected to the Keyboard. No-op when the patch has no voice nodes.
+   * Plays a note event on the voices, through the note processors (e.g. Chord,
+   * Arpeggiator) connected to the Keyboard. No-op when the patch has no voice
+   * nodes.
    */
   dispatchNote(event: NoteEvent): void {
-    let events = [event];
-    for (const { processor } of this.noteChain)
-      events = events.flatMap((e) => processor.process(e));
+    this.playNotes(this.runChain([event], 0));
+  }
+
+  /**
+   * Asks note generators (the Arpeggiator) for the events due within the
+   * look-ahead window and plays them; call regularly while audio runs.
+   */
+  tickNotes(lookahead = NOTE_LOOKAHEAD): void {
+    const now = this.ctx.currentTime;
+    this.noteChain.forEach(({ processor }, i) => {
+      const events = processor.tick?.(now, now + lookahead);
+      if (events?.length) this.playNotes(this.runChain(events, i + 1));
+    });
+  }
+
+  /** Passes events through the note processors from index `from` on. */
+  private runChain(events: NoteEvent[], from: number): NoteEvent[] {
+    const now = this.ctx.currentTime;
+    for (const { processor } of this.noteChain.slice(from)) {
+      events = events.flatMap((e) => processor.process(e, now));
+    }
+    return events;
+  }
+
+  private playNotes(events: NoteEvent[]): void {
     for (const e of events) this.voices.dispatch(e);
   }
 

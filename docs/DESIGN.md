@@ -142,7 +142,11 @@ Also:
   - Note processors (`createNoteProcessor`, which take notes on `noteInput`) run on the main thread before voice allocation.
   - The chain is found by walking upstream from the Keyboard's Notes input. Played notes enter at its head.
   - Changing the chain's structure releases all voices. Param changes keep the processors' memory of held notes.
-  - The future Arpeggiator and Sequencer plug in here.
+  - **Note generators** (the Arpeggiator) also implement `tick(now, until)`. The engine's 25 ms scheduler asks them for events due within a 75 ms look-ahead, stamped with exact AudioContext times; downstream processors then see those events. This is the standard look-ahead scheduler.
+    - After a key press, the engine waits 10 ms before ticking (the chord window), so a chord's keys start the pattern together.
+    - A released arpeggio can run on for up to the look-ahead.
+    - Keyboard voices re-used before an earlier note's scheduled release cancel that stale release.
+  - The future Sequencer plugs in the same way.
 - An input can accept extra source types beyond the matrix via `PortSpec.accepts`. For example, Scope inputs also take `gate` so gates can be visualised.
 - Cycles are allowed only through feedback-capable inputs (Operator `feedback`, Delay). All other cycles are rejected at connect time.
 - **Every numeric parameter has a modulation input socket** (type `control`), unless its spec sets `modulatable: false` (e.g. reverb size, which regenerates the impulse response). The socket's port id is the param id, so input ids and param ids share one namespace per node. The edge carries an `amount` (default `min(1, span)`) that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
@@ -191,6 +195,7 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 | **Output**                                  | audio → (speakers)                                           | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                          | global (singleton)           |
 | **Keyboard / MIDI In**                      | notes → pitch, gate, trig, velocity, aftertouch              | Per-voice `ConstantSourceNode`s driven by VoiceAllocator. Trig: 5 ms pulse on every note-on (legato too), for envelope Retrig | voice                        |
 | **Chord**                                   | notes → notes                                                | Note processor: shape (17), inversion 0–3, voicing (close/open/drop 2), octave. Ref-counts shared notes                       | —                            |
+| **Arpeggiator**                             | notes → notes                                                | Note generator: Up/Down/Up-Down/Down-Up/As played/Random/Chord, tempo + division (incl. triplets), octaves 1–4, gate %, latch | —                            |
 | **Constant / Value**                        | → control                                                    | `ConstantSourceNode`                                                                                                          | auto                         |
 | **Scope / Spectrum**                        | audio → audio (pass-through)                                 | `AnalyserNode`; canvas rendering in node body and inspector                                                                   | global                       |
 | **LFO**                                     | rate, depth, sync(gate) → control                            | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                          | global (switchable to voice) |

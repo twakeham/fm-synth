@@ -271,6 +271,29 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 Minor chord on 3 voices, then silence on release; chained Power → Octave gives 4 voices; no chord when the Notes input is unconnected.
 - 🌐 Preview follows Shape, Inversion and Voicing. A held key sounds C-E-G (`Voices 3/8`) and still releases after a shape change; the next key plays 4 voices for 7. A second connection into the Keyboard's Notes input is refused.
 
+### Arpeggiator node ✅
+
+- **Note generators:** `NoteProcessor` gains `tick(now, until)`, and `process` receives `now`.
+  - The runtime's `tickNotes()` collects due events from each generator and runs them through the processors after it in the chain. Chord → Arp arpeggiates chords; Arp → Chord plays a chord on each step.
+  - The engine's 25 ms scheduler (which also collects idle voices) ticks with a 75 ms look-ahead (`NOTE_LOOKAHEAD`).
+  - **Chord window:** after a played note, the engine ticks 10 ms later, so a chord's keys all join the first step.
+- **Arp node** ("Notes" category):
+  - **Mode:** Up, Down, Up/Down, Down/Up (turn around without repeating the ends), As played, Random, Chord (all notes each step).
+  - **Timing:** Tempo 30–300 bpm, and Rate 1/4, 1/8, 1/8 T, 1/16, 1/16 T, 1/32.
+  - **Shape:** Octaves 1–4, Gate 5–100 %, Latch.
+  - A preview line shows the pattern for a held C-E-G.
+- **Behaviour:**
+  - The first step starts at the key press time; steps keep each held note's velocity.
+  - Keys added while running join without resetting the timing. Releasing every key stops the arp, unless latched; with Latch, the next key starts a new pattern.
+  - Tempo changes apply from the next step. After a stall (e.g. audio paused), it carries on from now instead of bursting.
+- **Voice fixes for scheduled notes:**
+  - The 5 ms steal gap only applies when the voice's gate is still up at the new note's time.
+  - The Keyboard cancels stale scheduled values (pitch, velocity, gate) when it takes a new note, so an earlier note's future release can't cut it.
+- The DSP helper ticks generators about every 27 ms during renders, and treats each script step's events as one chord.
+- 🧪 Every mode (including octave spreading and the two-note turnaround), MIDI-range clipping, velocities, division lengths. Processor: start time, exact step and gate times without duplicates, adding notes mid-run, stop and restart, latch (keep going, new pattern, turning it off), tempo changes, chord mode, random with an injected RNG, stall recovery, all-notes-off.
+- 🔊 Up mode plays C-E-G-C on the 1/16 grid with gate gaps; release stops within the look-ahead; Chord (minor) → Arp (down) plays G-E♭-C; an envelope re-attacks on every step of a repeated note.
+- 🌐 The preview follows Mode and Octaves; one held key plays C4 and C5 and goes silent on release; Latch keeps playing after release and stops when turned off.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.
