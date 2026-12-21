@@ -1,3 +1,4 @@
+import type { NoteProcessor } from '@/input/noteProcessor';
 import type { NoteEvent } from '@/input/notes';
 import type { Graph, ParamValue } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
@@ -9,6 +10,7 @@ import {
   type CompiledNode,
 } from './compiler';
 import { diffGraphs, type PatchOp } from './diff';
+import { compileNoteChain, type CompiledNoteNode } from './noteChain';
 import { fadeOutParam, smoothParam } from './params';
 import type { AudioNodeHandle } from './types';
 import { VoicePool, type VoiceStats } from './voicePool';
@@ -31,6 +33,10 @@ interface Link {
 interface LiveEdge {
   edge: CompiledEdge;
   links: Link[];
+}
+
+interface LiveNoteNode extends CompiledNoteNode {
+  processor: NoteProcessor;
 }
 
 export interface RuntimeOptions {
@@ -61,6 +67,7 @@ export class AudioGraphRuntime {
   private readonly fadeTime: number;
   private readonly voices: VoicePool;
   private current: CompiledGraph = EMPTY_COMPILED_GRAPH;
+  private noteChain: LiveNoteNode[] = [];
 
   constructor(ctx: BaseAudioContext, destination: AudioNode, options: RuntimeOptions = {}) {
     this.ctx = ctx;
@@ -118,6 +125,7 @@ export class AudioGraphRuntime {
     this.voices.resize(next.voiceCount);
     this.apply(ops);
     this.current = next;
+    this.updateNoteChain(compileNoteChain(graph, this.registry));
     return ops;
   }
 
@@ -160,9 +168,20 @@ export class AudioGraphRuntime {
     this.voices.dispose();
   }
 
-  /** Plays a note event on the voices (no-op when the patch has no voice nodes). */
+  /**
+   * Plays a note event on the voices, through the note processors (e.g. Chord)
+   * connected to the Keyboard. No-op when the patch has no voice nodes.
+   */
   dispatchNote(event: NoteEvent): void {
-    this.voices.dispatch(event);
+    let events = [event];
+    for (const { processor } of this.noteChain)
+      events = events.flatMap((e) => processor.process(e));
+    for (const e of events) this.voices.dispatch(e);
+  }
+
+  /** Ids of the note processors notes pass through, in order. */
+  get noteChainIds(): string[] {
+    return this.noteChain.map((n) => n.id);
   }
 
   /** Frees voices whose sound has died away; call regularly while audio runs. */
@@ -172,6 +191,32 @@ export class AudioGraphRuntime {
 
   private *voiceNodes(): Iterable<LiveNode> {
     for (const live of this.nodes.values()) if (live.node.domain === 'voice') yield live;
+  }
+
+  /**
+   * Keeps processors (and what they're holding) across param changes. If the
+   * chain itself changes, notes started through the old one can't be released
+   * through the new one, so every voice is released first.
+   */
+  private updateNoteChain(next: CompiledNoteNode[]): void {
+    const same =
+      next.length === this.noteChain.length &&
+      next.every((n, i) => n.id === this.noteChain[i]!.id && n.type === this.noteChain[i]!.type);
+    if (!same) {
+      this.voices.dispatch({ kind: 'allNotesOff', source: 'note-chain' });
+      this.noteChain = next.map((n) => ({
+        ...n,
+        processor: this.registry.get(n.type)!.createNoteProcessor!(n.params),
+      }));
+      return;
+    }
+    next.forEach((n, i) => {
+      const live = this.noteChain[i]!;
+      const changed = Object.keys(n.params).some((k) => n.params[k] !== live.params[k]);
+      if (!changed) return;
+      live.processor.setParams(n.params);
+      this.noteChain[i] = { ...live, params: n.params };
+    });
   }
 
   private addNode(node: CompiledNode): void {

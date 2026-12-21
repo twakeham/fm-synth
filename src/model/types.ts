@@ -3,8 +3,9 @@
  * must not import React, React Flow, or Web Audio.
  */
 
-export type PortType = 'audio' | 'control' | 'gate' | 'pitch';
-export const PORT_TYPES: readonly PortType[] = ['audio', 'control', 'gate', 'pitch'];
+/** `notes` carries note events (note processors such as Chord → Keyboard), not signals. */
+export type PortType = 'audio' | 'control' | 'gate' | 'pitch' | 'notes';
+export const PORT_TYPES: readonly PortType[] = ['audio', 'control', 'gate', 'pitch', 'notes'];
 
 export type Domain = 'auto' | 'voice' | 'global';
 export type ParamValue = number | string | boolean;

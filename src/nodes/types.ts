@@ -1,13 +1,15 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { AudioFactory } from '@/audio/types';
+import type { NoteProcessorFactory } from '@/input/noteProcessor';
 import type { Domain, GraphNode, ParamSpec, PortSpec } from '@/model/types';
 
 export type NodeCategory =
-  'io' | 'source' | 'modulator' | 'processor' | 'effect' | 'utility' | 'structure';
+  'io' | 'notes' | 'source' | 'modulator' | 'processor' | 'effect' | 'utility' | 'structure';
 
 export const NODE_CATEGORIES: readonly { id: NodeCategory; label: string }[] = [
   { id: 'io', label: 'Input / Output' },
+  { id: 'notes', label: 'Notes' },
   { id: 'source', label: 'Sources' },
   { id: 'modulator', label: 'Modulators' },
   { id: 'processor', label: 'Processors' },
@@ -54,6 +56,14 @@ export interface NodeDefinition {
   /** URLs of AudioWorklet modules `createAudio` needs (loaded once per audio context). */
   worklets?: readonly string[];
   createAudio?: AudioFactory;
+  /**
+   * Id of the `notes` input this node takes note events from. When it's
+   * connected, the node receives the upstream note processor's output instead
+   * of the played notes (piano/MIDI).
+   */
+  noteInput?: string;
+  /** For note processors (e.g. Chord): transforms note events before voices play them. */
+  createNoteProcessor?: NoteProcessorFactory;
 }
 
 export interface NodeBodyProps {

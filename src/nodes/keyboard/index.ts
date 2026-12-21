@@ -8,14 +8,15 @@ export const keyboardNode: NodeDefinition = {
   type: 'keyboard',
   label: 'Keyboard / MIDI In',
   description:
-    'Pitch, gate, trigger, velocity and aftertouch from the on-screen keyboard or MIDI. Trig pulses on every note-on (even legato) for envelope Retrig.',
+    'Pitch, gate, trigger, velocity and aftertouch from the on-screen keyboard or MIDI. With Notes connected (e.g. from a Chord node) it plays those notes instead. Trig pulses on every note-on (even legato) for envelope Retrig.',
   category: 'io',
   icon: Piano,
   keywords: ['midi', 'note', 'input', 'keys', 'gate', 'pitch', 'trigger'],
   defaultDomain: 'voice',
   voiceSource: true,
   singleton: true,
-  inputs: [],
+  inputs: [port('notes', 'Notes', 'notes')],
+  noteInput: 'notes',
   outputs: [
     port('pitch', 'Pitch', 'pitch'),
     port('gate', 'Gate', 'gate'),

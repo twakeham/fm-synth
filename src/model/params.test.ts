@@ -84,6 +84,8 @@ describe('param helpers', () => {
     expect(formatParamValue(linear, 0.5)).toBe('0.50');
     expect(formatParamValue({ ...linear, precision: 3 }, 0.5)).toBe('0.500');
     expect(formatParamValue(choice, 'b')).toBe('Beta');
+    expect(formatParamValue({ ...linear, step: 1, unit: 'st' }, 12)).toBe('12 st');
+    expect(formatParamValue({ ...linear, step: 1 }, -2)).toBe('-2');
   });
 
   it('reports modulatable params and default values', () => {

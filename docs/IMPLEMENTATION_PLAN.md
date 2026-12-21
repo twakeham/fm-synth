@@ -253,6 +253,24 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 Chord (3 notes at once, 3 voices), silence before notes and after an organ-style release, stealing at the voice limit, independent per-voice envelopes, a voice kept through its release and then freed, mono legato. Mono-specific Keyboard/Trig/Retrig tests now use Voices = 1.
 - 🌐 Chord with `Voices 3/8` in the status bar, then back to `0/8`. The Voices knob at 2 steals the oldest note. Envelope voices stay active through their release, then free up.
 
+### Chord node and Notes sockets ✅
+
+- **New `notes` port type** (gold): event streams, not signals. It only connects to `notes`, and a Notes input takes one connection (`occupied` validation error).
+- **Keyboard** gained a **Notes** input. When it's connected, the Keyboard plays what arrives there instead of the raw piano/MIDI notes.
+- **Note chain:**
+  - `compileNoteChain` walks upstream from the Keyboard through note processors (`noteInput` and `createNoteProcessor` on definitions). The runtime runs each played note through the chain, then hands the result to the VoicePool.
+  - Changing the chain's structure releases all voices. Param changes keep the processors' state.
+- **Chord node** (new "Notes" palette category):
+  - Settings: Shape (17: triads, sevenths, 6ths, 9ths, sus, dim/aug, power, octave), Inversion 0–3, Voicing (Close / Open / Drop 2), Octave ±2.
+  - A preview line shows what it plays for C4.
+  - The processor remembers what each key started, so releases are right after a settings change. It counts notes shared by overlapping chords.
+  - Chord nodes can be chained, e.g. Power → Octave.
+- Integer-step knobs (Voices, Transpose, Inversion, Octave) now display whole numbers.
+- The Arpeggiator is planned as a separate note node.
+- 🧪 Shapes, inversions, voicings (open, drop 2, after inversion), octave and MIDI-range clipping. Processor: time and velocity pass-through, shared-note counting, release after a settings change, re-press, all-notes-off. Chain compilation (order, unconnected, loops). Notes connection rules. Integer formatting.
+- 🔊 Minor chord on 3 voices, then silence on release; chained Power → Octave gives 4 voices; no chord when the Notes input is unconnected.
+- 🌐 Preview follows Shape, Inversion and Voicing. A held key sounds C-E-G (`Voices 3/8`) and still releases after a shape change; the next key plays 4 voices for 7. A second connection into the Keyboard's Notes input is refused.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.

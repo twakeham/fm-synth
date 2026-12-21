@@ -21,6 +21,7 @@ const V1_TYPES = [
   'noise',
   'math',
   'comment',
+  'chord',
 ];
 
 describe('node registry', () => {

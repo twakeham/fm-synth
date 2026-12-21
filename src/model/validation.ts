@@ -8,7 +8,7 @@ export interface ConnectionRequest {
 }
 
 export type ConnectionErrorCode =
-  'unknown-node' | 'unknown-port' | 'incompatible-types' | 'duplicate' | 'cycle';
+  'unknown-node' | 'unknown-port' | 'incompatible-types' | 'duplicate' | 'occupied' | 'cycle';
 
 export type ConnectionCheck =
   | { ok: true; sourcePort: PortSpec; targetPort: PortSpec }
@@ -92,6 +92,17 @@ export function validateConnection(
       e.target.port === request.target.port,
   );
   if (duplicate) return fail('duplicate', 'These ports are already connected.');
+  const occupied =
+    targetPort.type === 'notes' &&
+    graph.edges.some(
+      (e) => e.target.node === request.target.node && e.target.port === request.target.port,
+    );
+  if (occupied) {
+    return fail(
+      'occupied',
+      'Notes inputs take one connection. Delete the existing one first, or chain note nodes one after another.',
+    );
+  }
   if (createsIllegalCycle(graph, resolvePorts, request, targetPort)) {
     return fail(
       'cycle',

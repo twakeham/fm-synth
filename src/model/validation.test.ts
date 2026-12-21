@@ -22,11 +22,15 @@ const PORTS: Record<string, NodePorts> = {
     outputs: [],
   },
   kbd: {
-    inputs: [],
+    inputs: [{ id: 'notes', label: 'Notes', type: 'notes' }],
     outputs: [
       { id: 'pitch', label: 'Pitch', type: 'pitch' },
       { id: 'gate', label: 'Gate', type: 'gate' },
     ],
+  },
+  chord: {
+    inputs: [{ id: 'in', label: 'Notes in', type: 'notes' }],
+    outputs: [{ id: 'out', label: 'Notes', type: 'notes' }],
   },
 };
 const resolve: PortResolver = (n) => PORTS[n.type];
@@ -51,6 +55,8 @@ function graphWith(...edges: ConnectionRequest[]): Graph {
       n('c', 'osc'),
       n('d', 'delay'),
       n('p', 'probe'),
+      n('x', 'chord'),
+      n('y', 'chord'),
     ],
     edges: [],
   };
@@ -105,6 +111,17 @@ describe('validateConnection', () => {
     expect(code(graphWith(), req('a', 'out', 'a', 'fm'))).toBe('cycle');
     const chain = graphWith(req('a', 'out', 'b', 'fm'), req('b', 'out', 'c', 'fm'));
     expect(code(chain, req('c', 'out', 'a', 'fm'))).toBe('cycle');
+  });
+
+  it('lets a Notes input take only one connection, so note chains stay linear', () => {
+    const g = graphWith(req('x', 'out', 'k', 'notes'));
+    expect(check(g, req('y', 'out', 'k', 'notes'))).toMatchObject({
+      ok: false,
+      code: 'occupied',
+      message: expect.stringMatching(/^Notes inputs take one connection/),
+    });
+    expect(code(g, req('y', 'out', 'x', 'in'))).toBe('ok');
+    expect(code(g, req('a', 'out', 'k', 'notes'))).toBe('incompatible-types');
   });
 
   it('allows loops that close through a feedback input', () => {

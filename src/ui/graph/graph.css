@@ -194,6 +194,9 @@
 .port-pitch {
   --port-color: var(--port-pitch);
 }
+.port-notes {
+  --port-color: var(--port-notes);
+}
 
 /* Edges */
 .graph-canvas .react-flow__edge-path.typed-edge {

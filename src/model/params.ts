@@ -96,7 +96,9 @@ export function formatParamValue(spec: ParamSpec, value: ParamValue): string {
     v *= 1000;
     unit = 'ms';
   }
-  const decimals = spec.precision ?? autoDecimals(v);
+  // Whole-number steps (voices, semitones, octaves) read as integers.
+  const integral = spec.step !== undefined && Number.isInteger(spec.step) && v === Number(value);
+  const decimals = spec.precision ?? (integral ? 0 : autoDecimals(v));
   const text = v.toFixed(decimals);
   return unit ? `${text} ${unit}` : text;
 }

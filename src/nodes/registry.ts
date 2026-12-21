@@ -8,6 +8,7 @@ import type {
   PortSpec,
   XY,
 } from '@/model/types';
+import { chordNode } from './chord';
 import { commentNode } from './comment';
 import { constantNode } from './constant';
 import { delayNode } from './delay';
@@ -99,6 +100,7 @@ export class NodeRegistry {
 
 export const ALL_NODE_DEFINITIONS: readonly NodeDefinition[] = [
   keyboardNode,
+  chordNode,
   outputNode,
   operatorNode,
   noiseNode,

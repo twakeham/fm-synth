@@ -117,25 +117,32 @@ interface GraphEdge {
 
 ### 4.1 Port types & connection rules
 
-| Type    | Colour             | Meaning                                 |
-| ------- | ------------------ | --------------------------------------- |
-| audio   | purple `#7f6df2`   | Audio-rate signal                       |
-| control | teal `#2ec4b6`     | Modulation signal (LFO, envelope, math) |
-| gate    | red/pink `#e5678a` | 0/1 gate or trigger                     |
-| pitch   | orange `#f0a35e`   | Frequency in Hz                         |
+| Type    | Colour             | Meaning                                   |
+| ------- | ------------------ | ----------------------------------------- |
+| audio   | purple `#7f6df2`   | Audio-rate signal                         |
+| control | teal `#2ec4b6`     | Modulation signal (LFO, envelope, math)   |
+| gate    | red/pink `#e5678a` | 0/1 gate or trigger                       |
+| pitch   | orange `#f0a35e`   | Frequency in Hz                           |
+| notes   | gold `#e3c44f`     | Note events (Chord → Keyboard), not audio |
 
 Allowed connections (source → target):
 
-| ↓ source / target → | audio | control           | gate          | pitch |
-| ------------------- | ----- | ----------------- | ------------- | ----- |
-| audio               | ✔     | ✔ (enables FM/AM) | ✘             | ✘     |
-| control             | ✔     | ✔                 | ✔ (threshold) | ✘     |
-| gate                | ✘     | ✔                 | ✔             | ✘     |
-| pitch               | ✘     | ✔                 | ✘             | ✔     |
+| ↓ source / target → | audio | control           | gate          | pitch | notes |
+| ------------------- | ----- | ----------------- | ------------- | ----- | ----- |
+| audio               | ✔     | ✔ (enables FM/AM) | ✘             | ✘     | ✘     |
+| control             | ✔     | ✔                 | ✔ (threshold) | ✘     | ✘     |
+| gate                | ✘     | ✔                 | ✔             | ✘     | ✘     |
+| pitch               | ✘     | ✔                 | ✘             | ✔     | ✘     |
+| notes               | ✘     | ✘                 | ✘             | ✘     | ✔     |
 
 Also:
 
 - Inputs accept multiple connections, which are summed. Outputs can fan out.
+- **Notes inputs take one connection**, so a note chain stays a line: Chord → Chord → Keyboard.
+  - Note processors (`createNoteProcessor`, which take notes on `noteInput`) run on the main thread before voice allocation.
+  - The chain is found by walking upstream from the Keyboard's Notes input. Played notes enter at its head.
+  - Changing the chain's structure releases all voices. Param changes keep the processors' memory of held notes.
+  - The future Arpeggiator and Sequencer plug in here.
 - An input can accept extra source types beyond the matrix via `PortSpec.accepts`. For example, Scope inputs also take `gate` so gates can be visualised.
 - Cycles are allowed only through feedback-capable inputs (Operator `feedback`, Delay). All other cycles are rejected at connect time.
 - **Every numeric parameter has a modulation input socket** (type `control`), unless its spec sets `modulatable: false` (e.g. reverb size, which regenerates the impulse response). The socket's port id is the param id, so input ids and param ids share one namespace per node. The edge carries an `amount` (default `min(1, span)`) that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
@@ -182,7 +189,8 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 | **Mixer**                                   | 4–8 audio ins → audio                                        | `GainNode` per channel → sum                                                                                                  | auto                         |
 | **Filter**                                  | audio, cutoff, Q → audio                                     | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                           | auto                         |
 | **Output**                                  | audio → (speakers)                                           | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                          | global (singleton)           |
-| **Keyboard / MIDI In**                      | → pitch, gate, trig, velocity, aftertouch                    | Per-voice `ConstantSourceNode`s driven by VoiceAllocator. Trig: 5 ms pulse on every note-on (legato too), for envelope Retrig | voice                        |
+| **Keyboard / MIDI In**                      | notes → pitch, gate, trig, velocity, aftertouch              | Per-voice `ConstantSourceNode`s driven by VoiceAllocator. Trig: 5 ms pulse on every note-on (legato too), for envelope Retrig | voice                        |
+| **Chord**                                   | notes → notes                                                | Note processor: shape (17), inversion 0–3, voicing (close/open/drop 2), octave. Ref-counts shared notes                       | —                            |
 | **Constant / Value**                        | → control                                                    | `ConstantSourceNode`                                                                                                          | auto                         |
 | **Scope / Spectrum**                        | audio → audio (pass-through)                                 | `AnalyserNode`; canvas rendering in node body and inspector                                                                   | global                       |
 | **LFO**                                     | rate, depth, sync(gate) → control                            | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                          | global (switchable to voice) |
