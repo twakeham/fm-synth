@@ -18,11 +18,23 @@ export interface LayoutState {
   leftSidebarView: LeftSidebarView;
 }
 
-export interface UiState extends LayoutState {
+export interface EditorPrefs {
+  snapToGrid: boolean;
+  showMinimap: boolean;
+}
+
+export const DEFAULT_EDITOR_PREFS: EditorPrefs = { snapToGrid: true, showMinimap: true };
+export const GRID_SIZE = 16;
+
+type PersistedUiState = LayoutState & EditorPrefs;
+
+export interface UiState extends PersistedUiState {
   commandPaletteOpen: boolean;
   toggleLeftSidebar: () => void;
   toggleRightSidebar: () => void;
   toggleBottomPanel: () => void;
+  toggleSnapToGrid: () => void;
+  toggleMinimap: () => void;
   setLeftSidebarWidth: (width: number) => void;
   setRightSidebarWidth: (width: number) => void;
   /** Opens the left sidebar on the given view, or collapses it if already showing that view. */
@@ -49,10 +61,13 @@ export const useUiStore = create<UiState>()(
   persist(
     (set, get) => ({
       ...DEFAULT_LAYOUT,
+      ...DEFAULT_EDITOR_PREFS,
       commandPaletteOpen: false,
       toggleLeftSidebar: () => set((s) => ({ leftSidebarOpen: !s.leftSidebarOpen })),
       toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
       toggleBottomPanel: () => set((s) => ({ bottomPanelOpen: !s.bottomPanelOpen })),
+      toggleSnapToGrid: () => set((s) => ({ snapToGrid: !s.snapToGrid })),
+      toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
       setLeftSidebarWidth: (width) => set({ leftSidebarWidth: clampSidebarWidth(width) }),
       setRightSidebarWidth: (width) => set({ rightSidebarWidth: clampSidebarWidth(width) }),
       showLeftSidebarView: (view, options) => {
@@ -70,16 +85,18 @@ export const useUiStore = create<UiState>()(
       name: UI_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s): LayoutState => ({
+      partialize: (s): PersistedUiState => ({
         leftSidebarOpen: s.leftSidebarOpen,
         rightSidebarOpen: s.rightSidebarOpen,
         bottomPanelOpen: s.bottomPanelOpen,
         leftSidebarWidth: s.leftSidebarWidth,
         rightSidebarWidth: s.rightSidebarWidth,
         leftSidebarView: s.leftSidebarView,
+        snapToGrid: s.snapToGrid,
+        showMinimap: s.showMinimap,
       }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<LayoutState>;
+        const p = (persisted ?? {}) as Partial<PersistedUiState>;
         return {
           ...current,
           ...p,

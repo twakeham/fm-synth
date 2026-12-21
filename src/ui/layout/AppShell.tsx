@@ -1,5 +1,7 @@
 import { FilePlus } from 'lucide-react';
+import { PatchStoreContext, getPatchStore } from '@/state/patchStores';
 import { useWorkspaceStore } from '@/state/workspaceStore';
+import { GraphCanvas } from '@/ui/graph/GraphCanvas';
 import { BottomPanel } from './BottomPanel';
 import { LeftSidebar } from './LeftSidebar';
 import { Ribbon } from './Ribbon';
@@ -27,29 +29,31 @@ function EditorArea() {
   }
 
   return (
-    <div
-      className="view-content graph-canvas-placeholder"
-      role="tabpanel"
-      aria-label={activeTab.title}
-      data-testid="graph-canvas"
-    />
+    <div className="view-content" role="tabpanel" aria-label={activeTab.title}>
+      <GraphCanvas key={activeTab.id} />
+    </div>
   );
 }
 
 export function AppShell() {
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId);
+  const patchStore = activeTabId ? getPatchStore(activeTabId) : null;
+
   return (
-    <div className="app-shell" data-testid="app-shell">
-      <div className="app-body">
-        <Ribbon />
-        <LeftSidebar />
-        <main className="workspace-main">
-          <TabBar />
-          <EditorArea />
-        </main>
-        <RightSidebar />
+    <PatchStoreContext.Provider value={patchStore}>
+      <div className="app-shell" data-testid="app-shell">
+        <div className="app-body">
+          <Ribbon />
+          <LeftSidebar />
+          <main className="workspace-main">
+            <TabBar />
+            <EditorArea />
+          </main>
+          <RightSidebar />
+        </div>
+        <BottomPanel />
+        <StatusBar />
       </div>
-      <BottomPanel />
-      <StatusBar />
-    </div>
+    </PatchStoreContext.Provider>
   );
 }

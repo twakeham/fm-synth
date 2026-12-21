@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { findEdge, findNode } from '@/model/graph';
+import { createPatchStore, type PatchStore } from './patchStore';
+
+let store: PatchStore;
+const state = () => store.getState();
+const graph = () => state().doc.graph;
+
+function add(type: string, x = 0) {
+  const result = state().addNode(type, { x, y: 0 });
+  if (!result.ok) throw new Error(`could not add ${type}`);
+  return result.id;
+}
+
+beforeEach(() => {
+  store = createPatchStore();
+});
+
+describe('patchStore', () => {
+  it('starts with a single Output node', () => {
+    expect(graph().nodes.map((n) => n.type)).toEqual(['output']);
+  });
+
+  it('adds nodes with defaults and refuses unknown types and extra singletons', () => {
+    const id = add('operator');
+    expect(findNode(graph(), id)?.params['ratio']).toBe(1);
+    expect(state().addNode('nope', { x: 0, y: 0 })).toEqual({ ok: false, reason: 'unknown-type' });
+    expect(state().addNode('output', { x: 0, y: 0 })).toEqual({ ok: false, reason: 'singleton' });
+    add('keyboard');
+    expect(state().addNode('keyboard', { x: 0, y: 0 })).toMatchObject({ ok: false });
+  });
+
+  it('connects valid requests, giving param-modulation edges a default amount', () => {
+    const op = add('operator');
+    const env = add('envelope');
+    const output = graph().nodes[0]!.id;
+
+    const audio = state().connect({
+      source: { node: op, port: 'out' },
+      target: { node: output, port: 'in' },
+    });
+    const mod = state().connect({
+      source: { node: env, port: 'out' },
+      target: { node: op, port: 'level' },
+    });
+    expect(audio.ok && mod.ok).toBe(true);
+    expect(graph().edges).toHaveLength(2);
+    expect(graph().edges[0]).not.toHaveProperty('amount');
+    expect(graph().edges[1]?.amount).toBe(1);
+  });
+
+  it('leaves the graph untouched for invalid connections', () => {
+    const kbd = add('keyboard');
+    const before = graph();
+    const result = state().connect({
+      source: { node: kbd, port: 'gate' },
+      target: { node: before.nodes[0]!.id, port: 'in' },
+    });
+    expect(result).toMatchObject({ ok: false, code: 'incompatible-types' });
+    expect(graph()).toBe(before);
+  });
+
+  it('removes nodes with their edges and prunes the selection', () => {
+    const op = add('operator');
+    const output = graph().nodes[0]!.id;
+    state().connect({ source: { node: op, port: 'out' }, target: { node: output, port: 'in' } });
+    const edgeId = graph().edges[0]!.id;
+    state().setSelection({ nodes: [op, output], edges: [edgeId] });
+
+    state().removeElements({ nodes: [op] });
+    expect(graph().nodes.map((n) => n.id)).toEqual([output]);
+    expect(graph().edges).toEqual([]);
+    expect(state().selection).toEqual({ nodes: [output], edges: [] });
+  });
+
+  it('disconnects edges', () => {
+    const op = add('operator');
+    const output = graph().nodes[0]!.id;
+    state().connect({ source: { node: op, port: 'out' }, target: { node: output, port: 'in' } });
+    const edgeId = graph().edges[0]!.id;
+    state().disconnect([edgeId]);
+    expect(findEdge(graph(), edgeId)).toBeUndefined();
+  });
+
+  it('coerces param values against the spec and ignores unknown params', () => {
+    const op = add('operator');
+    state().setParam(op, 'ratio', 1000);
+    state().setParam(op, 'waveform', 'not-a-wave');
+    const before = graph();
+    state().setParam(op, 'unknown', 1);
+    expect(findNode(graph(), op)?.params).toMatchObject({ ratio: 32, waveform: 'sine' });
+    expect(graph()).toBe(before);
+  });
+
+  it('moves nodes and stamps the modified time on graph changes', () => {
+    const op = add('operator');
+    store.setState({ doc: { ...state().doc, meta: { created: 'x', modified: 'old' } } });
+    state().moveNodes({ [op]: { x: 32, y: 48 } });
+    expect(findNode(graph(), op)?.position).toEqual({ x: 32, y: 48 });
+    expect(state().doc.meta.modified).not.toBe('old');
+  });
+
+  it('updates node data and renames the patch', () => {
+    const note = add('comment');
+    state().setNodeData(note, { text: 'hello' });
+    state().rename('Bell');
+    expect(findNode(graph(), note)?.data).toEqual({ text: 'hello' });
+    expect(state().doc.name).toBe('Bell');
+  });
+});

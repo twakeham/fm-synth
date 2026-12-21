@@ -1,0 +1,148 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import * as ops from '@/model/graph';
+import { createId } from '@/model/ids';
+import { coerceParamValue } from '@/model/params';
+import { createPatchDoc } from '@/model/patch';
+import type { Graph, ParamValue, PatchDoc, XY } from '@/model/types';
+import {
+  validateConnection,
+  type ConnectionCheck,
+  type ConnectionRequest,
+} from '@/model/validation';
+import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
+
+export interface Selection {
+  nodes: readonly string[];
+  edges: readonly string[];
+}
+
+export interface Viewport {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export type AddNodeResult =
+  { ok: true; id: string } | { ok: false; reason: 'unknown-type' | 'singleton' };
+
+export interface PatchState {
+  doc: PatchDoc;
+  /** View state; not part of the saved document. */
+  selection: Selection;
+  viewport: Viewport | null;
+
+  addNode: (type: string, position: XY) => AddNodeResult;
+  removeElements: (ids: { nodes?: Iterable<string>; edges?: Iterable<string> }) => void;
+  moveNodes: (positions: Readonly<Record<string, XY>>) => void;
+  connect: (request: ConnectionRequest) => ConnectionCheck;
+  validate: (request: ConnectionRequest) => ConnectionCheck;
+  disconnect: (edgeIds: Iterable<string>) => void;
+  setParam: (nodeId: string, paramId: string, value: ParamValue) => void;
+  setNodeData: (nodeId: string, data: Record<string, unknown>) => void;
+  setSelection: (selection: Selection) => void;
+  setViewport: (viewport: Viewport) => void;
+  rename: (name: string) => void;
+}
+
+export type PatchStore = StoreApi<PatchState>;
+
+export const EMPTY_SELECTION: Selection = { nodes: [], edges: [] };
+
+/** A new patch starts with just an Output node, placed to stay visible on small canvases. */
+export function createDefaultPatch(registry: NodeRegistry = nodeRegistry, name?: string): PatchDoc {
+  const output = registry.createNode('output', { x: 432, y: 160 });
+  return createPatchDoc({ ...(name ? { name } : {}), graph: { nodes: [output], edges: [] } });
+}
+
+export function canAddNodeType(graph: Graph, type: string, registry = nodeRegistry): boolean {
+  const definition = registry.get(type);
+  if (!definition) return false;
+  return !definition.singleton || !graph.nodes.some((n) => n.type === type);
+}
+
+export function createPatchStore(
+  initialDoc?: PatchDoc,
+  registry: NodeRegistry = nodeRegistry,
+): PatchStore {
+  return createStore<PatchState>()((set, get) => {
+    const updateGraph = (update: (graph: Graph) => Graph) => {
+      const { doc } = get();
+      const graph = update(doc.graph);
+      if (graph === doc.graph) return;
+      set({
+        doc: { ...doc, graph, meta: { ...doc.meta, modified: new Date().toISOString() } },
+      });
+    };
+
+    const pruneSelection = (graph: Graph) => {
+      const { selection } = get();
+      const nodes = selection.nodes.filter((id) => graph.nodes.some((n) => n.id === id));
+      const edges = selection.edges.filter((id) => graph.edges.some((e) => e.id === id));
+      if (nodes.length !== selection.nodes.length || edges.length !== selection.edges.length) {
+        set({ selection: { nodes, edges } });
+      }
+    };
+
+    return {
+      doc: initialDoc ?? createDefaultPatch(registry),
+      selection: EMPTY_SELECTION,
+      viewport: null,
+
+      addNode: (type, position) => {
+        if (!registry.get(type)) return { ok: false, reason: 'unknown-type' };
+        if (!canAddNodeType(get().doc.graph, type, registry)) {
+          return { ok: false, reason: 'singleton' };
+        }
+        const node = registry.createNode(type, position);
+        updateGraph((g) => ops.addNode(g, node));
+        return { ok: true, id: node.id };
+      },
+
+      removeElements: ({ nodes = [], edges = [] }) => {
+        updateGraph((g) => ops.removeNodes(ops.removeEdges(g, edges), nodes));
+        pruneSelection(get().doc.graph);
+      },
+
+      moveNodes: (positions) => updateGraph((g) => ops.moveNodes(g, positions)),
+
+      validate: (request) => validateConnection(get().doc.graph, registry.resolvePorts, request),
+
+      connect: (request) => {
+        const check = get().validate(request);
+        if (check.ok) {
+          const edge = {
+            id: createId('edge'),
+            source: { ...request.source },
+            target: { ...request.target },
+            ...(check.targetPort.param ? { amount: 1 } : {}),
+          };
+          updateGraph((g) => ops.addEdge(g, edge));
+        }
+        return check;
+      },
+
+      disconnect: (edgeIds) => {
+        updateGraph((g) => ops.removeEdges(g, edgeIds));
+        pruneSelection(get().doc.graph);
+      },
+
+      setParam: (nodeId, paramId, value) => {
+        const node = ops.findNode(get().doc.graph, nodeId);
+        const spec = node && registry.get(node.type)?.params.find((p) => p.id === paramId);
+        if (!spec) return;
+        updateGraph((g) => ops.setNodeParam(g, nodeId, paramId, coerceParamValue(spec, value)));
+      },
+
+      setNodeData: (nodeId, data) => updateGraph((g) => ops.updateNodeData(g, nodeId, data)),
+
+      setSelection: (selection) => set({ selection }),
+
+      setViewport: (viewport) => set({ viewport }),
+
+      rename: (name) => {
+        const { doc } = get();
+        if (name !== doc.name) set({ doc: { ...doc, name } });
+      },
+    };
+  });
+}

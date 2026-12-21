@@ -1,0 +1,54 @@
+.knob {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: ns-resize;
+  border-radius: var(--radius-s);
+  touch-action: none;
+  user-select: none;
+}
+
+.knob:focus-visible {
+  outline: 1px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.knob svg {
+  flex: none;
+  overflow: visible;
+}
+
+.knob-track,
+.knob-fill {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.knob-track {
+  stroke: var(--background-modifier-border-hover);
+}
+
+.knob-fill {
+  stroke: var(--interactive-accent);
+}
+
+.knob-pointer {
+  stroke: var(--text-normal);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.knob-value {
+  min-width: 48px;
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.knob:hover .knob-value,
+.knob:focus-visible .knob-value {
+  color: var(--text-normal);
+}

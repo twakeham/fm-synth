@@ -1,0 +1,75 @@
+import type { NumberParamSpec, ParamSpec, ParamValue } from './types';
+
+export function isModulatable(spec: ParamSpec): spec is NumberParamSpec {
+  return spec.kind === 'number' && spec.modulatable !== false;
+}
+
+export function defaultParamValues(specs: readonly ParamSpec[]): Record<string, ParamValue> {
+  return Object.fromEntries(specs.map((spec) => [spec.id, spec.default]));
+}
+
+/** Clamps to range and snaps to `step` (relative to `min`). */
+export function clampNumber(spec: NumberParamSpec, value: number): number {
+  if (!Number.isFinite(value)) return spec.default;
+  let v = Math.min(spec.max, Math.max(spec.min, value));
+  if (spec.step) {
+    v = spec.min + Math.round((v - spec.min) / spec.step) * spec.step;
+    v = Math.min(spec.max, Number(v.toFixed(10)));
+  }
+  return v;
+}
+
+/** Returns `value` if valid for the spec (clamped for numbers), otherwise the default. */
+export function coerceParamValue(spec: ParamSpec, value: unknown): ParamValue {
+  switch (spec.kind) {
+    case 'number':
+      return typeof value === 'number' ? clampNumber(spec, value) : spec.default;
+    case 'enum':
+      return spec.options.some((o) => o.value === value) ? (value as string) : spec.default;
+    case 'boolean':
+      return typeof value === 'boolean' ? value : spec.default;
+  }
+}
+
+/** Maps a value to 0..1 for knob display, honouring the spec's curve. */
+export function toNormalized(spec: NumberParamSpec, value: number): number {
+  const v = Math.min(spec.max, Math.max(spec.min, value));
+  if (spec.curve === 'exponential') {
+    return Math.log(v / spec.min) / Math.log(spec.max / spec.min);
+  }
+  return spec.max === spec.min ? 0 : (v - spec.min) / (spec.max - spec.min);
+}
+
+export function fromNormalized(spec: NumberParamSpec, t: number): number {
+  const n = Math.min(1, Math.max(0, t));
+  const raw =
+    spec.curve === 'exponential'
+      ? spec.min * Math.pow(spec.max / spec.min, n)
+      : spec.min + n * (spec.max - spec.min);
+  return clampNumber(spec, raw);
+}
+
+function autoDecimals(value: number): number {
+  const abs = Math.abs(value);
+  if (abs >= 100) return 0;
+  if (abs >= 10) return 1;
+  return 2;
+}
+
+export function formatParamValue(spec: ParamSpec, value: ParamValue): string {
+  if (spec.kind === 'enum') return spec.options.find((o) => o.value === value)?.label ?? '';
+  if (spec.kind === 'boolean') return value ? 'On' : 'Off';
+
+  let v = Number(value);
+  let unit = spec.unit ?? '';
+  if (unit === 'Hz' && Math.abs(v) >= 1000) {
+    v /= 1000;
+    unit = 'kHz';
+  } else if (unit === 's' && Math.abs(v) < 1) {
+    v *= 1000;
+    unit = 'ms';
+  }
+  const decimals = spec.precision ?? autoDecimals(v);
+  const text = v.toFixed(decimals);
+  return unit ? `${text} ${unit}` : text;
+}

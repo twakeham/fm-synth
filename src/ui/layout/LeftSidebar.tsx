@@ -1,5 +1,6 @@
 import { Boxes, FolderOpen } from 'lucide-react';
 import { DEFAULT_LEFT_WIDTH, useUiStore, type LeftSidebarView } from '@/state/uiStore';
+import { NodePalette } from '@/ui/palette/NodePalette';
 import { ResizeHandle } from './ResizeHandle';
 
 const VIEWS: { id: LeftSidebarView; label: string; icon: typeof Boxes }[] = [
@@ -43,11 +44,7 @@ export function LeftSidebar() {
         </div>
         <div className="sidebar-content" role="tabpanel" data-testid={`left-sidebar-view-${view}`}>
           {view === 'nodes' ? (
-            <div className="empty-state">
-              <Boxes size={28} strokeWidth={1.5} aria-hidden="true" />
-              <div>Node palette</div>
-              <div className="empty-state-hint">Synth nodes will appear here.</div>
-            </div>
+            <NodePalette />
           ) : (
             <div className="empty-state">
               <FolderOpen size={28} strokeWidth={1.5} aria-hidden="true" />

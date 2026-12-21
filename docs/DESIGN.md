@@ -24,7 +24,7 @@ A browser-based, node-graph FM synthesis workstation with an Obsidian-inspired d
 | Area       | Decision                                                                                                         |
 | ---------- | ---------------------------------------------------------------------------------------------------------------- |
 | UI         | React 19, Vite 8, TypeScript 7 (strict; native `tsc`, with a TS 6 compat alias for typescript-eslint)            |
-| Node graph | React Flow (`@xyflow/react`) — view layer only                                                                   |
+| Node graph | React Flow v13 (`@xyflow/react`) — view layer only, controlled from the model                                    |
 | State      | Zustand + `zundo` (undo/redo)                                                                                    |
 | Validation | `zod` for patch schema                                                                                           |
 | Storage    | IndexedDB (via `idb`), autosave, JSON import/export, factory presets                                             |
@@ -86,7 +86,7 @@ interface PatchDoc {
   schemaVersion: number;
   id: string;
   name: string;
-  settings: { voices: number; masterGain: number; tempo?: number };
+  settings: { voices: number; tempo?: number }; // master volume lives on the Output node
   graph: Graph;
   meta: { created: string; modified: string; tags?: string[] };
 }
@@ -137,7 +137,7 @@ Also:
 
 - Inputs accept multiple connections, which are summed. Outputs can fan out.
 - Cycles are allowed only through feedback-capable inputs (Operator `feedback`, Delay). All other cycles are rejected at connect time.
-- **Every numeric parameter has a modulation input socket** (type `control`). The edge carries an `amount` that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
+- **Every numeric parameter has a modulation input socket** (type `control`), unless its spec sets `modulatable: false` (e.g. reverb size, which regenerates the impulse response). The socket's port id is the param id, so input ids and param ids share one namespace per node. The edge carries an `amount` (default 1) that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
 
 ### 4.2 Node registry
 
@@ -169,27 +169,27 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 
 ## 5. Node Catalogue
 
-| Node                                        | Ports (in → out)                                 | Implementation                                                                                                               | Default domain               |
-| ------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| **Operator**                                | pitch, fm(audio), am, feedback → audio           | Native `OscillatorNode` (sine/square/saw/tri). Ratio mode: pitch × ratio. Fixed mode: Hz. Operator worklet when feedback > 0 | voice                        |
-| **ADSR Envelope**                           | gate, retrigger → control                        | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                           | voice                        |
-| **Gain / VCA**                              | audio, gain(control) → audio                     | `GainNode`                                                                                                                   | auto                         |
-| **Mixer**                                   | 4–8 audio ins → audio                            | `GainNode` per channel → sum                                                                                                 | auto                         |
-| **Filter**                                  | audio, cutoff, Q → audio                         | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                          | auto                         |
-| **Output**                                  | audio → (speakers)                               | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                         | global (singleton)           |
-| **Keyboard / MIDI In**                      | → pitch, gate, velocity, aftertouch              | Per-voice `ConstantSourceNode`s driven by VoiceAllocator                                                                     | voice                        |
-| **Constant / Value**                        | → control                                        | `ConstantSourceNode`                                                                                                         | auto                         |
-| **Scope / Spectrum**                        | audio → audio (pass-through)                     | `AnalyserNode`; canvas rendering in node body and inspector                                                                  | global                       |
-| **LFO**                                     | rate, depth, sync(gate) → control                | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                         | global (switchable to voice) |
-| **Delay**                                   | audio, time, feedback → audio                    | `DelayNode` + feedback `GainNode` + wet/dry                                                                                  | global                       |
-| **Reverb**                                  | audio → audio                                    | `ConvolverNode` with generated impulse (size/decay/damping) + wet/dry                                                        | global                       |
-| **Distortion**                              | audio, drive → audio                             | `WaveShaperNode` (soft/hard/fold curves), oversample 4x                                                                      | auto                         |
-| **Noise**                                   | → audio                                          | Looping `AudioBufferSourceNode` (white/pink/brown)                                                                           | auto                         |
-| **Math**                                    | a, b → control                                   | add/sub: native summing/GainNode(−1); multiply: Gain with param driven by b; scale/offset; abs/min/max via worklet           | auto                         |
-| **Comment**                                 | —                                                | UI-only sticky note; ignored by engine                                                                                       | —                            |
-| **Group (Subpatch)**                        | dynamic (from Inlet/Outlet)                      | Flattened by compiler                                                                                                        | —                            |
-| **Inlet / Outlet**                          | used inside groups                               | Flattened by compiler                                                                                                        | —                            |
-| **Sequencer** _(designed now, built later)_ | clock/gate in → NoteEvents (and pitch/gate outs) | Look-ahead scheduler on the main thread emitting to NoteBus                                                                  | global                       |
+| Node                                        | Ports (in → out)                                             | Implementation                                                                                                               | Default domain               |
+| ------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| **Operator**                                | pitch, fm(audio) + mod inputs (level = AM, feedback) → audio | Native `OscillatorNode` (sine/square/saw/tri). Ratio mode: pitch × ratio. Fixed mode: Hz. Operator worklet when feedback > 0 | voice                        |
+| **ADSR Envelope**                           | gate, retrigger → control                                    | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                           | voice                        |
+| **Gain / VCA**                              | audio, gain(control) → audio                                 | `GainNode`                                                                                                                   | auto                         |
+| **Mixer**                                   | 4–8 audio ins → audio                                        | `GainNode` per channel → sum                                                                                                 | auto                         |
+| **Filter**                                  | audio, cutoff, Q → audio                                     | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                          | auto                         |
+| **Output**                                  | audio → (speakers)                                           | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                         | global (singleton)           |
+| **Keyboard / MIDI In**                      | → pitch, gate, velocity, aftertouch                          | Per-voice `ConstantSourceNode`s driven by VoiceAllocator                                                                     | voice                        |
+| **Constant / Value**                        | → control                                                    | `ConstantSourceNode`                                                                                                         | auto                         |
+| **Scope / Spectrum**                        | audio → audio (pass-through)                                 | `AnalyserNode`; canvas rendering in node body and inspector                                                                  | global                       |
+| **LFO**                                     | rate, depth, sync(gate) → control                            | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                         | global (switchable to voice) |
+| **Delay**                                   | audio, time, feedback → audio                                | `DelayNode` + feedback `GainNode` + wet/dry                                                                                  | global                       |
+| **Reverb**                                  | audio → audio                                                | `ConvolverNode` with generated impulse (size/decay/damping) + wet/dry                                                        | global                       |
+| **Distortion**                              | audio, drive → audio                                         | `WaveShaperNode` (soft/hard/fold curves), oversample 4x                                                                      | auto                         |
+| **Noise**                                   | → audio                                                      | Looping `AudioBufferSourceNode` (white/pink/brown)                                                                           | auto                         |
+| **Math**                                    | a, b → control                                               | add/sub: native summing/GainNode(−1); multiply: Gain with param driven by b; scale/offset; abs/min/max via worklet           | auto                         |
+| **Comment**                                 | —                                                            | UI-only sticky note; ignored by engine                                                                                       | —                            |
+| **Group (Subpatch)**                        | dynamic (from Inlet/Outlet)                                  | Flattened by compiler                                                                                                        | —                            |
+| **Inlet / Outlet**                          | used inside groups                                           | Flattened by compiler                                                                                                        | —                            |
+| **Sequencer** _(designed now, built later)_ | clock/gate in → NoteEvents (and pitch/gate outs)             | Look-ahead scheduler on the main thread emitting to NoteBus                                                                  | global                       |
 
 ### 5.1 FM specifics
 

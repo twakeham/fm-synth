@@ -1,6 +1,8 @@
 import {
   Boxes,
   FolderOpen,
+  Magnet,
+  Map as MapIcon,
   PanelBottom,
   PanelLeft,
   PanelRight,
@@ -10,8 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { commandRegistry, type Command } from '@/commands/registry';
+import { nodeRegistry } from '@/nodes/registry';
 import { useUiStore } from '@/state/uiStore';
 import { useWorkspaceStore } from '@/state/workspaceStore';
+import { getEditorApi } from '@/ui/graph/editorBridge';
 
 export const CORE_COMMAND_IDS = {
   openCommandPalette: 'app:open-command-palette',
@@ -23,6 +27,8 @@ export const CORE_COMMAND_IDS = {
   showPatchLibrary: 'patches:show-library',
   newTab: 'workspace:new-tab',
   closeTab: 'workspace:close-tab',
+  toggleSnapToGrid: 'editor:toggle-snap-to-grid',
+  toggleMinimap: 'editor:toggle-minimap',
 } as const;
 
 export function getCoreCommands(): Command[] {
@@ -77,6 +83,25 @@ export function getCoreCommands(): Command[] {
       isEnabled: () => workspace().activeTabId !== null,
       run: () => workspace().closeActiveTab(),
     },
+    {
+      id: ids.toggleSnapToGrid,
+      name: 'Toggle snap to grid',
+      icon: Magnet,
+      run: () => ui().toggleSnapToGrid(),
+    },
+    {
+      id: ids.toggleMinimap,
+      name: 'Toggle minimap',
+      icon: MapIcon,
+      run: () => ui().toggleMinimap(),
+    },
+    ...nodeRegistry.list().map((definition): Command => ({
+      id: `nodes:add-${definition.type}`,
+      name: `Add node: ${definition.label}`,
+      icon: definition.icon,
+      isEnabled: () => getEditorApi() !== null,
+      run: () => getEditorApi()?.addNodeAtCenter(definition.type),
+    })),
   ];
 }
 

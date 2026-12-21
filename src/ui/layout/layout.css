@@ -187,14 +187,11 @@ body.is-resizing .resize-handle:active::after {
 
 .view-content {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   background: var(--background-primary);
-}
-
-.graph-canvas-placeholder {
-  background-image: radial-gradient(var(--background-modifier-border) 1px, transparent 1px);
-  background-size: 16px 16px;
 }
 
 .mod-cta {

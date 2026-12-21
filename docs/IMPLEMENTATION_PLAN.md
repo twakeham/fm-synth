@@ -50,7 +50,7 @@ Legend: 🧪 = unit/component, 🔊 = DSP (OfflineAudioContext), 🌐 = e2e (Pla
 > - Placeholder tabs live in `workspaceStore`. Phase 8 attaches a patch document and an undo history to each tab.
 > - Resize handles follow the ARIA window-splitter pattern: arrows, Home/End, and double-click to reset.
 
-## Phase 2 — Graph model & node editor (no audio)
+## Phase 2 — Graph model & node editor (no audio) ✅
 
 - `model/`: types, ID generation, graph ops (add/remove/move node, connect/disconnect, set param), connection validation (port-type matrix), cycle detection with feedback-input exceptions.
 - `nodes/registry.ts` with `NodeDefinition`. Register definitions (ports and params only) for every v1 node type, plus Comment.
@@ -61,6 +61,17 @@ Legend: 🧪 = unit/component, 🔊 = DSP (OfflineAudioContext), 🌐 = e2e (Pla
 - Invalid-connection feedback (red preview and tooltip).
 - 🧪 Graph ops, validation matrix (exhaustive table test), cycle detection, adapter round-trip.
 - 🌐 Drag nodes from the palette. Connect operator → output. Invalid connections are refused. Delete nodes and edges. Snap behaviour. The minimap is visible.
+
+> **Done.** Notes:
+>
+> - **Per-tab patch stores:** each tab gets its own vanilla Zustand store (`state/patchStores.ts`), provided through `PatchStoreContext`. A store is dropped when its tab closes. Phase 8 seeds these stores from the library, and Phase 9 adds `zundo` to each one.
+> - **Controlled React Flow v13:** flow nodes are derived from the model plus view-only state (selection, measured size, dragging). Changes arrive as a `NodeChangeset` and are turned into model operations in `useFlowElements`. Untouched nodes keep object identity, so they don't re-render.
+> - **Modulation inputs:** a parameter's modulation input uses the param id as its port id. Edges into these sockets get `amount: 1` and are drawn dashed. AM on the Operator is its `level` modulation input.
+> - **New patches:** a new patch contains only an Output node. Output and Keyboard are singletons, and the palette disables them once present.
+> - **Adding nodes:** clicking a palette item, or running "Add node: …" from the command palette, places the node at the canvas centre in the nearest free spot. Dragging from the palette drops it at the cursor.
+> - **Knobs:** drag vertically, with Shift for fine control. Double-click resets, and arrow, Page and Home/End keys work, with ARIA slider semantics. Type-in and the scroll wheel come in Phase 6.
+> - **E2E hooks:** `window.__fmTest.getGraph()` is available with `?test` in the URL.
+> - **Not yet done:** Comment nodes are basic (plain textarea). Resizing and markdown come in Phase 9.
 
 ## Phase 3 — Audio engine core (monophonic, globals only)
 
