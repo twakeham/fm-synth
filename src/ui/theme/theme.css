@@ -39,8 +39,9 @@
 
   --port-audio: #7f6df2;
   --port-control: #2ec4b6;
-  --port-gate: #f0a35e;
-  --port-pitch: #5ea7f0;
+  --port-gate: #e5678a;
+  --port-pitch: #f0a35e;
+  --comment-accent: #f0a35e;
 
   --font-interface: 'Inter Variable', 'Inter', -apple-system, 'Segoe UI', sans-serif;
   --font-monospace: 'JetBrains Mono Variable', 'JetBrains Mono', Menlo, monospace;

@@ -135,11 +135,12 @@
   accent-color: var(--interactive-accent);
 }
 
-/* Handles */
+/* Handles: all sockets are circles of the same size. */
 .graph-canvas .port-handle {
-  width: 10px;
-  height: 10px;
+  width: 13px;
+  height: 13px;
   border: 2px solid var(--background-secondary);
+  border-radius: 50%;
   background: var(--port-color, var(--port-audio));
   transition: transform 80ms ease;
 }
@@ -152,12 +153,6 @@
 .graph-canvas .react-flow__handle-right.port-handle:hover,
 .graph-canvas .react-flow__handle-right.port-handle.connectingto.valid {
   transform: translate(50%, -50%) scale(1.35);
-}
-
-.graph-canvas .port-handle.port-param {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
 }
 
 .graph-canvas .port-handle.connectingto:not(.valid) {
@@ -222,7 +217,7 @@
 .comment-node {
   width: 220px;
   border: 1px solid var(--background-modifier-border);
-  border-left: 3px solid var(--port-gate);
+  border-left: 3px solid var(--comment-accent);
   border-radius: var(--radius-m);
   background: var(--background-secondary-alt);
   box-shadow: var(--shadow-s);

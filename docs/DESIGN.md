@@ -117,12 +117,12 @@ interface GraphEdge {
 
 ### 4.1 Port types & connection rules
 
-| Type    | Colour           | Meaning                                 |
-| ------- | ---------------- | --------------------------------------- |
-| audio   | purple `#7f6df2` | Audio-rate signal                       |
-| control | teal `#2ec4b6`   | Modulation signal (LFO, envelope, math) |
-| gate    | orange `#f0a35e` | 0/1 gate or trigger                     |
-| pitch   | blue `#5ea7f0`   | Frequency in Hz                         |
+| Type    | Colour             | Meaning                                 |
+| ------- | ------------------ | --------------------------------------- |
+| audio   | purple `#7f6df2`   | Audio-rate signal                       |
+| control | teal `#2ec4b6`     | Modulation signal (LFO, envelope, math) |
+| gate    | red/pink `#e5678a` | 0/1 gate or trigger                     |
+| pitch   | orange `#f0a35e`   | Frequency in Hz                         |
 
 Allowed connections (source → target):
 
