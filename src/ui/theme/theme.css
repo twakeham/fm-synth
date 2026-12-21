@@ -1,0 +1,61 @@
+/*
+ * Obsidian-inspired dark theme. Variable names mirror Obsidian's so styles
+ * read familiarly; values approximate Obsidian's default dark theme.
+ */
+:root {
+  color-scheme: dark;
+
+  --background-primary: #1e1e1e;
+  --background-primary-alt: #242424;
+  --background-secondary: #262626;
+  --background-secondary-alt: #2b2b2b;
+  --background-modifier-border: #363636;
+  --background-modifier-border-hover: #474747;
+  --background-modifier-border-focus: #5e5e5e;
+  --background-modifier-hover: rgba(255, 255, 255, 0.075);
+  --background-modifier-active-hover: rgba(127, 109, 242, 0.15);
+  --background-modifier-form-field: #2a2a2a;
+  --background-modifier-error: #e5484d;
+  --background-modifier-cover: rgba(10, 10, 10, 0.6);
+
+  --text-normal: #dadada;
+  --text-muted: #a3a3a3;
+  --text-faint: #666666;
+  --text-on-accent: #ffffff;
+  --text-accent: #a68af9;
+  --text-highlight: #a68af9;
+  --text-error: #fb464c;
+
+  --interactive-normal: #2a2a2a;
+  --interactive-hover: #303030;
+  --interactive-accent: #7f6df2;
+  --interactive-accent-hover: #8875ff;
+
+  --icon-color: var(--text-muted);
+  --icon-color-hover: var(--text-normal);
+  --icon-color-active: var(--text-accent);
+  --icon-size: 18px;
+  --icon-stroke: 1.75px;
+
+  --port-audio: #7f6df2;
+  --port-control: #2ec4b6;
+  --port-gate: #f0a35e;
+  --port-pitch: #5ea7f0;
+
+  --font-interface: 'Inter Variable', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --font-monospace: 'JetBrains Mono Variable', 'JetBrains Mono', Menlo, monospace;
+  --font-ui-smaller: 12px;
+  --font-ui-small: 13px;
+  --font-ui-medium: 15px;
+
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+
+  --shadow-s: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-l: 0 10px 32px rgba(0, 0, 0, 0.55);
+
+  --ribbon-width: 44px;
+  --header-height: 40px;
+  --status-bar-height: 26px;
+}

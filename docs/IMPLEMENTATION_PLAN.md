@@ -1,0 +1,182 @@
+# FM Synth — Implementation Plan
+
+Companion to [DESIGN.md](./DESIGN.md). Work proceeds in phases. Each phase ends with:
+
+1. **Green build:** `pnpm lint && pnpm typecheck && pnpm build`.
+2. **Tests relevant to the changed files**, at unit, component and DSP level.
+3. **E2E tests for the phase's feature**, written in that phase and passing.
+4. **Full suite** (`pnpm test:all`) at the end of each phase, since every phase is a large change.
+
+Legend: 🧪 = unit/component, 🔊 = DSP (OfflineAudioContext), 🌐 = e2e (Playwright).
+
+---
+
+## Phase 0 — Project scaffolding & tooling ✅
+
+- Vite + React + TS (strict) via pnpm. Path aliases (`@/…`).
+- ESLint (typescript-eslint, react-hooks, jsx-a11y), Prettier, EditorConfig.
+- Vitest configured with two projects:
+  - `unit`: jsdom
+  - `dsp`: Vitest browser mode with the Playwright provider on Chromium (`*.dsp.test.ts`)
+- Playwright configured with Chromium, the `webServer` set to `vite preview`, and the autoplay flag.
+- Scripts:
+  - `dev`, `build`, `preview`, `lint`, `typecheck`
+  - `test` (unit), `test:dsp`, `test:e2e`, `test:all`
+  - `test:related <files>` (`vitest related` + mapped e2e specs)
+- GitHub Actions CI workflow (see DESIGN §10).
+- Placeholder app shell.
+- 🧪 Sanity unit test. 🔊 DSP harness check (`src/test/audio/`). 🌐 App loads, has title, and no console errors.
+
+**Exit:** CI passes on an empty shell.
+
+> **Done.** Notes:
+>
+> - TypeScript 7 (native) provides `tsc`, installed as `@typescript/native`. The `typescript` package is aliased to `@typescript/typescript6`, because `typescript-eslint` still needs the TS 6 JS API. Remove the alias once `typescript-eslint` supports TS 7.
+> - E2E specs fail on any console error or page error (`e2e/fixtures.ts`).
+> - `e2e/map.json` maps source path prefixes to e2e specs for `test:related`. With no arguments, `test:related` uses the files git reports as changed.
+
+## Phase 1 — Obsidian-style application shell ✅
+
+- Theme tokens (CSS variables), global styles, fonts, Lucide icons.
+- Layout components: Ribbon, LeftSidebar, RightSidebar (collapsible and resizable, widths persisted), TabBar (placeholder tabs), bottom panel slot, StatusBar.
+- Command palette (Ctrl/Cmd+P) with a command registry (`registerCommand({ id, name, hotkey, run })`).
+- `uiStore` (Zustand) for layout state.
+- 🧪 Sidebar collapse/resize state. Command registry and fuzzy filtering. Palette keyboard navigation (RTL).
+- 🌐 Toggle sidebars via the ribbon and via commands. Resize persists after reload. The palette opens, filters, and runs a command.
+
+> **Done.** Notes:
+>
+> - Command system lives in `src/commands/` (registry, fuzzy matcher, hotkeys). Core commands are in `src/app/coreCommands.ts`.
+> - Placeholder tabs live in `workspaceStore`. Phase 8 attaches a patch document and an undo history to each tab.
+> - Resize handles follow the ARIA window-splitter pattern: arrows, Home/End, and double-click to reset.
+
+## Phase 2 — Graph model & node editor (no audio)
+
+- `model/`: types, ID generation, graph ops (add/remove/move node, connect/disconnect, set param), connection validation (port-type matrix), cycle detection with feedback-input exceptions.
+- `nodes/registry.ts` with `NodeDefinition`. Register definitions (ports and params only) for every v1 node type, plus Comment.
+- `patchStore` with the graph; a React Flow adapter (model ⇄ RF nodes/edges).
+- Custom node component: a header with icon and label, typed coloured handles, and inline mini-knobs. Typed coloured edges.
+- Palette in the left sidebar: categories and search, drag onto the canvas to add.
+- Snap to grid toggle and minimap.
+- Invalid-connection feedback (red preview and tooltip).
+- 🧪 Graph ops, validation matrix (exhaustive table test), cycle detection, adapter round-trip.
+- 🌐 Drag nodes from the palette. Connect operator → output. Invalid connections are refused. Delete nodes and edges. Snap behaviour. The minimap is visible.
+
+## Phase 3 — Audio engine core (monophonic, globals only)
+
+- AudioContext lifecycle and the "enable audio" banner. Worklet module loader.
+- Compiler pipeline v1: validate → (trivial) domains → diff → patch.
+- Audio factories: Operator (native oscillator, fixed Hz mode), Gain, Mixer, Constant, Output (master and limiter).
+- Per-edge modulation `amount` GainNodes. Param modulation sockets.
+- Hot-patching: param smoothing, incremental add/remove/connect, frame batching.
+- `window.__fmTest` hooks (level, peak frequency, spectrum, graph snapshot).
+- Status bar shows audio state and sample rate.
+- 🧪 Differ op generation (add/remove/param/connect), builder wiring with the AudioContext mock.
+- 🔊 Operator at 440 Hz produces its peak at 440 Hz. Gain scales the level. Mixer sums correctly.
+- 🌐 Enable audio, build osc → output, and hear 440 Hz via `__fmTest`. Change frequency live and the peak follows. Deleting the edge brings the level to silence.
+
+## Phase 4 — Note input & polyphony
+
+- NoteBus. VoiceAllocator (N voices, stealing policy, release detection).
+- Keyboard/MIDI In node (pitch, gate, velocity outputs per voice).
+- Domain resolution (voice vs global, voice-mix boundaries, global fan-out). Operator ratio mode.
+- ADSR envelope AudioWorklet (gate-edge detection, velocity, idle reporting).
+- On-screen piano keyboard panel: mouse play and glissando, octave shift, velocity from vertical click position.
+- Web MIDI: device selection in settings, hot-plug, status bar indicator. Feature-detected.
+- Voice count setting and status bar voices display.
+- 🧪 Allocator (free / steal-oldest-released / steal-oldest-held), NoteBus, domain resolution cases, MIDI message parsing (with a mocked `navigator.requestMIDIAccess`).
+- 🔊 ADSR timing (attack/decay/sustain/release within tolerance). Voice pitch matches the MIDI note. Two voices produce both frequencies.
+- 🌐 Click a piano key: sound plays at the expected pitch and stops after release. A chord gives 3 voices in the status bar. Voice stealing at the limit. A mocked MIDI device plays notes.
+
+## Phase 5 — FM essentials & modulation sources
+
+- Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.
+- `fm-operator` worklet for self-feedback.
+- LFO (shapes, rate, voice/global toggle, gate sync), Filter (types, cutoff/Q modulation), Noise (white/pink/brown), Math (add/sub/mul/scale/offset/abs/min/max).
+- Distortion is moved to Phase 7 with the other effects.
+- 🧪 Math node wiring, LFO domain switching, filter param mapping.
+- 🔊 2-op FM: sidebands at `fc ± k·fm` with amplitudes following Bessel functions within tolerance. Feedback raises harmonic content. Filter attenuates above the cutoff. Noise spectral slope per colour.
+- 🌐 Build a 2-op FM patch in the UI, play a note, and check the spectrum has sidebands. Changing the index live changes the sideband energy.
+
+## Phase 6 — Inspector, controls & visualisers
+
+- Right sidebar inspector: grouped params for the selected node, with a numeric entry, unit display, modulation list (incoming edges with amount knobs), and a domain selector.
+- Knob/slider controls: fine drag, double-click reset, type-in, scroll wheel, accessible (ARIA slider).
+- Scope/Spectrum node: canvas rendering in the node body and a larger view in the inspector. Throttled with rAF and paused when not visible.
+- 🧪 Knob interactions (RTL), inspector renders params from the definition, edge amount editing.
+- 🌐 Select a node, edit params in the inspector, and check that both the node UI and the audio follow. The scope canvas is non-empty while a note is held.
+
+## Phase 7 — Effects & global processing
+
+- Delay (time/feedback/wet), Reverb (generated IR: size/decay/damping/wet), Distortion (curves, drive, oversampling).
+- Voice → global summing verified with effects. The engine's pooled-node optimisations.
+- Performance pass: profile 8 voices with a 6-op patch and effects. Set budgets.
+- 🔊 Delay echo at the expected offset. Reverb tail length grows with decay. Distortion adds harmonics as drive increases.
+- 🌐 Add a delay after the voice section. Release the note and check the echo level is still above the threshold after the release. Toggling wet to 0 removes it.
+
+## Phase 8 — Persistence & patch library
+
+- `zod` schema, `schemaVersion`, migration framework (with a test v0→v1 migration fixture).
+- IndexedDB library (`idb`): list, save, save as, rename, delete, duplicate.
+- Autosave (debounced) with dirty indicators. Multi-patch tabs, each with its own store instance and undo history.
+- Import/export `.fmpatch.json` (file picker and drag-drop). Error toast on invalid files.
+- Factory presets (E.Piano, Bell, Bass, Brass, Pad, Perc), read-only, with Save As.
+- Patch browser in the left sidebar.
+- 🧪 Schema validation, migrations, IDB repository (`fake-indexeddb`), import/export round-trip.
+- 🔊 Each factory preset renders non-silent, finite audio for a test note. This is a preset regression test.
+- 🌐 Create a patch, reload, and check it persists. Export, then import, gives an identical graph. Open a preset in a new tab and switch tabs, and the engine follows. An invalid import shows an error.
+
+## Phase 9 — Editor power features
+
+- Undo/redo with `zundo` per tab (coalesce drags and knob gestures; exclude UI-only state).
+- Copy/paste/duplicate (internal clipboard plus system clipboard as JSON). ID remapping.
+- Box select and multi-drag.
+- Right-click searchable add-node menu at the cursor.
+- Drag a wire into empty space to open a filtered add-node menu that auto-connects the new node.
+- Comment/sticky-note nodes (resizable, markdown).
+- Command palette entries for all of the above, with hotkey hints.
+- 🧪 History coalescing, paste ID remapping and edge preservation, compatible-node filtering.
+- 🌐 Add, then undo, then redo, and the graph and audio follow. Copy and paste a sub-network. Drag a wire into space, pick a filter, and it gets connected. Create and edit a comment.
+
+## Phase 10 — Subpatches (Groups / Macros)
+
+- Group node with a nested `subgraph`, plus Inlet/Outlet nodes whose ports define the group's ports.
+- Group selection (Ctrl+G) and ungroup (Ctrl+Shift+G). Double-click to enter, with breadcrumb navigation.
+- Compiler flattening (recursive, namespaced IDs). The differ is stable across group/ungroup.
+- Optional: exposed macro params on the group (promote an inner param to the group face).
+- 🧪 Flatten correctness (nested groups, edge rewriting), group/ungroup inverse property.
+- 🔊 A grouped patch renders identically to its ungrouped equivalent (sample-level diff within epsilon).
+- 🌐 Select nodes, group them, enter the group, edit a param, and hear the change. Ungroup restores the layout.
+
+## Phase 11 — Polish & release hardening
+
+- Accessibility pass (focus order, keyboard canvas navigation basics, contrast).
+- Firefox/Safari smoke run (manual + optional Playwright projects, non-blocking).
+- Error boundaries, engine crash recovery (rebuild on worklet error), panic / all-notes-off.
+- Onboarding: an empty-canvas hint and a "load a preset" call to action.
+- 🌐 Full regression suite. Production-build smoke test (worklets load from the built assets).
+
+## Phase 12 — Sequencer _(future)_
+
+- Global Transport (tempo, play/stop, look-ahead scheduler) and transport controls in the status bar.
+- Sequencer node: step grid UI in the node body and inspector, emitting timed NoteEvents to the NoteBus, plus raw pitch/gate/control outputs.
+- 🧪 Scheduler timing with a fake clock. 🔊 Step timing accuracy. 🌐 Program 4 steps, press play, and check the expected voice activity and pitches.
+
+---
+
+## Testing workflow conventions
+
+- `pnpm test:related <changed files>` after each build cycle. This runs `vitest related` plus the e2e specs mapped from feature folders (a `e2e/map.json` from `src/<area>` to `e2e/<spec>`).
+- `pnpm test:all` at the end of each phase, after large changes, or on request.
+- E2E specs live in `e2e/<phase-feature>.spec.ts`. Shared helpers live in `e2e/helpers/` (`addNode`, `connect`, `playNote`, `expectPeakNear`, …).
+- Each new node type ships with: a definition test, a wiring test (mock), a DSP test (offline render), and inclusion in at least one e2e flow.
+
+## Suggested milestones
+
+| Milestone              | Phases | Outcome                                             |
+| ---------------------- | ------ | --------------------------------------------------- |
+| M1 "Looks right"       | 0–2    | Obsidian-style editor, nodes and wires, no sound    |
+| M2 "Makes sound"       | 3–5    | Polyphonic FM synth playable from keyboard and MIDI |
+| M3 "Usable instrument" | 6–8    | Inspector, effects, save/load, presets              |
+| M4 "Power user"        | 9–11   | Undo, clipboard, subpatches, polish                 |
+| M5 "Sequenced"         | 12     | Step sequencer                                      |

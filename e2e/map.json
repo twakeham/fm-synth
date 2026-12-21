@@ -1,0 +1,18 @@
+{
+  "$comment": "Maps source path prefixes to the e2e specs that exercise them. Used by scripts/test-related.mjs. Use [\"*\"] to run every spec.",
+  "index.html": ["e2e/app.spec.ts"],
+  "public/": ["e2e/app.spec.ts"],
+  "src/main.tsx": ["*"],
+  "src/app/": ["*"],
+  "src/ui/theme/": ["e2e/app.spec.ts"],
+  "src/ui/layout/": ["e2e/shell.spec.ts"],
+  "src/ui/commands/": ["e2e/shell.spec.ts"],
+  "src/commands/": ["e2e/shell.spec.ts"],
+  "src/state/": ["e2e/shell.spec.ts"],
+  "e2e/fixtures.ts": ["*"],
+  "e2e/helpers/": ["*"],
+  "package.json": ["*"],
+  "pnpm-lock.yaml": ["*"],
+  "vite.config.ts": ["*"],
+  "playwright.config.ts": ["*"]
+}

@@ -1,0 +1,377 @@
+# FM Synth — Design Document
+
+A browser-based, node-graph FM synthesis workstation with an Obsidian-inspired dark UI.
+
+## 1. Goals & Non-Goals
+
+**Goals**
+
+- Build synthesised sounds by wiring nodes (operators, envelopes, filters, effects…) in a graph editor.
+- Real-time, polyphonic playback from an on-screen keyboard and Web MIDI.
+- Live hot-patching: edits apply while sound is playing, without full rebuilds.
+- Obsidian (dark mode) look & feel.
+- TypeScript throughout, with a comprehensive automated test suite (unit, DSP, e2e).
+
+**Non-Goals (v1)**
+
+- Mobile / touch support.
+- Server, accounts, cloud sync.
+- Audio recording / export to WAV (possible later).
+- Computer-keyboard note input, MIDI CC learn (possible later).
+
+## 2. Decisions Summary
+
+| Area       | Decision                                                                                                         |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| UI         | React 19, Vite 8, TypeScript 7 (strict; native `tsc`, with a TS 6 compat alias for typescript-eslint)            |
+| Node graph | React Flow (`@xyflow/react`) — view layer only                                                                   |
+| State      | Zustand + `zundo` (undo/redo)                                                                                    |
+| Validation | `zod` for patch schema                                                                                           |
+| Storage    | IndexedDB (via `idb`), autosave, JSON import/export, factory presets                                             |
+| Audio      | Hybrid: native Web Audio nodes + AudioWorklets where needed                                                      |
+| Voices     | Polyphonic, default 8 (configurable), oldest-note stealing                                                       |
+| Input      | On-screen piano keyboard, Web MIDI                                                                               |
+| Icons      | Lucide (`lucide-react`)                                                                                          |
+| Tests      | Vitest + React Testing Library; Vitest browser mode (OfflineAudioContext) for DSP; Playwright (Chromium) for e2e |
+| Quality    | ESLint, Prettier, `tsc --noEmit`, GitHub Actions CI                                                              |
+| Targets    | Desktop Chromium primary; Firefox/Safari best-effort                                                             |
+| Tooling    | pnpm, Node 20+                                                                                                   |
+
+## 3. Architecture
+
+```
+┌──────────────────────────── React UI ────────────────────────────┐
+│ Ribbon │ Left sidebar │   Tabs + Graph canvas   │ Right sidebar  │
+│        │ (palette,    │   (React Flow view)     │ (inspector,    │
+│        │  patches)    │                         │  scope/spec)   │
+│                    Keyboard panel  /  Status bar                  │
+└───────────────▲──────────────────────────────┬───────────────────┘
+                │ subscribe                    │ actions
+        ┌───────┴──────────────────────────────▼────────┐
+        │  Zustand stores (pure, serialisable)          │
+        │  patchStore (graph + zundo) · uiStore ·       │
+        │  libraryStore · engineStatusStore             │
+        └───────┬──────────────────────────────▲────────┘
+                │ graph snapshots              │ status (voices, CPU)
+        ┌───────▼──────────────────────────────┴────────┐
+        │  AudioEngine (framework-free)                 │
+        │  Flattener → DomainResolver → Differ →        │
+        │  Builder/Patcher → VoiceAllocator             │
+        └───────▲───────────────────────────────────────┘
+                │ NoteEvents
+        ┌───────┴────────┐
+        │  NoteBus        │◄── On-screen keyboard, Web MIDI, (future) Sequencer
+        └─────────────────┘
+```
+
+### 3.1 Layering rules
+
+- `src/model/` — pure TS graph model, schema, migrations. No React, no Web Audio.
+- `src/nodes/` — node registry: one module per node type (definition + audio factory + optional custom UI).
+- `src/audio/` — AudioEngine, worklets, voice allocation. No React.
+- `src/input/` — NoteBus, MIDI, on-screen keyboard logic.
+- `src/commands/` — command registry, fuzzy matcher, hotkeys (framework-free; used by the command palette and global hotkeys).
+- `src/state/` — Zustand stores; the only bridge between UI and model/engine.
+- `src/ui/` — React components, theme.
+- `src/persistence/` — IndexedDB, import/export, factory presets.
+
+The model is the source of truth. React Flow renders it; the engine consumes it.
+
+## 4. Graph Model
+
+```ts
+type PortType = 'audio' | 'control' | 'gate' | 'pitch';
+
+interface PatchDoc {
+  schemaVersion: number;
+  id: string;
+  name: string;
+  settings: { voices: number; masterGain: number; tempo?: number };
+  graph: Graph;
+  meta: { created: string; modified: string; tags?: string[] };
+}
+
+interface Graph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+interface GraphNode {
+  id: string;
+  type: string; // registry key, e.g. 'operator'
+  position: { x: number; y: number };
+  params: Record<string, number | string | boolean>;
+  domain?: 'auto' | 'voice' | 'global';
+  label?: string;
+  subgraph?: Graph; // for 'group' nodes
+  data?: Record<string, unknown>; // e.g. comment text, sequencer steps
+}
+
+interface GraphEdge {
+  id: string;
+  source: { node: string; port: string };
+  target: { node: string; port: string };
+  amount?: number; // modulation depth for param-mod inputs
+}
+```
+
+### 4.1 Port types & connection rules
+
+| Type    | Colour           | Meaning                                 |
+| ------- | ---------------- | --------------------------------------- |
+| audio   | purple `#7f6df2` | Audio-rate signal                       |
+| control | teal `#2ec4b6`   | Modulation signal (LFO, envelope, math) |
+| gate    | orange `#f0a35e` | 0/1 gate or trigger                     |
+| pitch   | blue `#5ea7f0`   | Frequency in Hz                         |
+
+Allowed connections (source → target):
+
+| ↓ source / target → | audio | control           | gate          | pitch |
+| ------------------- | ----- | ----------------- | ------------- | ----- |
+| audio               | ✔     | ✔ (enables FM/AM) | ✘             | ✘     |
+| control             | ✔     | ✔                 | ✔ (threshold) | ✘     |
+| gate                | ✘     | ✔                 | ✔             | ✘     |
+| pitch               | ✘     | ✔                 | ✘             | ✔     |
+
+Also:
+
+- Inputs accept multiple connections, which are summed. Outputs can fan out.
+- Cycles are allowed only through feedback-capable inputs (Operator `feedback`, Delay). All other cycles are rejected at connect time.
+- **Every numeric parameter has a modulation input socket** (type `control`). The edge carries an `amount` that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
+
+### 4.2 Node registry
+
+Each node type is a self-contained `NodeDefinition`:
+
+```ts
+interface NodeDefinition<P extends Params = Params> {
+  type: string;
+  category: 'source' | 'modulator' | 'processor' | 'effect' | 'utility' | 'io' | 'structure';
+  label: string;
+  icon: LucideIcon;
+  defaultDomain: 'voice' | 'global' | 'auto';
+  inputs: PortSpec[];
+  outputs: PortSpec[];
+  params: ParamSpec[]; // min/max/default/curve/unit/modulatable
+  createAudio?(ctx: BuildContext, params: P): AudioNodeHandle; // absent for comments
+  Body?: React.FC<NodeBodyProps<P>>; // optional custom node UI
+}
+
+interface AudioNodeHandle {
+  inputs: Record<string, AudioNode | AudioParam>;
+  outputs: Record<string, AudioNode>;
+  setParam(name: string, value: unknown, time: number): void;
+  dispose(): void;
+}
+```
+
+You add a new node (e.g. the Sequencer) by adding one module and registering it.
+
+## 5. Node Catalogue
+
+| Node                                        | Ports (in → out)                                 | Implementation                                                                                                               | Default domain               |
+| ------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| **Operator**                                | pitch, fm(audio), am, feedback → audio           | Native `OscillatorNode` (sine/square/saw/tri). Ratio mode: pitch × ratio. Fixed mode: Hz. Operator worklet when feedback > 0 | voice                        |
+| **ADSR Envelope**                           | gate, retrigger → control                        | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                           | voice                        |
+| **Gain / VCA**                              | audio, gain(control) → audio                     | `GainNode`                                                                                                                   | auto                         |
+| **Mixer**                                   | 4–8 audio ins → audio                            | `GainNode` per channel → sum                                                                                                 | auto                         |
+| **Filter**                                  | audio, cutoff, Q → audio                         | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                          | auto                         |
+| **Output**                                  | audio → (speakers)                               | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                         | global (singleton)           |
+| **Keyboard / MIDI In**                      | → pitch, gate, velocity, aftertouch              | Per-voice `ConstantSourceNode`s driven by VoiceAllocator                                                                     | voice                        |
+| **Constant / Value**                        | → control                                        | `ConstantSourceNode`                                                                                                         | auto                         |
+| **Scope / Spectrum**                        | audio → audio (pass-through)                     | `AnalyserNode`; canvas rendering in node body and inspector                                                                  | global                       |
+| **LFO**                                     | rate, depth, sync(gate) → control                | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                         | global (switchable to voice) |
+| **Delay**                                   | audio, time, feedback → audio                    | `DelayNode` + feedback `GainNode` + wet/dry                                                                                  | global                       |
+| **Reverb**                                  | audio → audio                                    | `ConvolverNode` with generated impulse (size/decay/damping) + wet/dry                                                        | global                       |
+| **Distortion**                              | audio, drive → audio                             | `WaveShaperNode` (soft/hard/fold curves), oversample 4x                                                                      | auto                         |
+| **Noise**                                   | → audio                                          | Looping `AudioBufferSourceNode` (white/pink/brown)                                                                           | auto                         |
+| **Math**                                    | a, b → control                                   | add/sub: native summing/GainNode(−1); multiply: Gain with param driven by b; scale/offset; abs/min/max via worklet           | auto                         |
+| **Comment**                                 | —                                                | UI-only sticky note; ignored by engine                                                                                       | —                            |
+| **Group (Subpatch)**                        | dynamic (from Inlet/Outlet)                      | Flattened by compiler                                                                                                        | —                            |
+| **Inlet / Outlet**                          | used inside groups                               | Flattened by compiler                                                                                                        | —                            |
+| **Sequencer** _(designed now, built later)_ | clock/gate in → NoteEvents (and pitch/gate outs) | Look-ahead scheduler on the main thread emitting to NoteBus                                                                  | global                       |
+
+### 5.1 FM specifics
+
+- Carrier frequency = `pitch × ratio + fine/detune`. This is done by routing the voice's pitch `ConstantSourceNode` through a `GainNode(gain=ratio)` into `osc.frequency`, with the base value set to 0.
+- The modulator → carrier FM input applies **modulation index** semantics. Depth in Hz = `index × modulatorFrequency`. This is computed by driving the FM edge gain's `gain` AudioParam from `pitch × modRatio × index`, so the timbre stays the same across the keyboard. A "Hz" depth mode is also available.
+- Operator self-feedback uses a dedicated `fm-operator` AudioWorklet (phase accumulator with a one-sample feedback path). Native oscillators can't feed back on themselves.
+
+## 6. Audio Engine
+
+### 6.1 Compile pipeline
+
+1. **Flatten** — expand Group nodes recursively into a flat graph, rewriting Inlet/Outlet edges and namespacing node IDs (`group1/op2`). Drop Comment nodes.
+2. **Validate** — check port types, reject illegal cycles, and check there's exactly one Output node.
+3. **Resolve domains** — work out whether each node is _voice_ or _global_:
+   - Nodes reachable from the Keyboard/MIDI In node are `voice`.
+   - A node whose inputs all come from global nodes, or that is pinned `global`, is `global`.
+   - Domain is set explicitly when `domain` ≠ `auto`.
+   - At a **voice → global** edge, the outputs of all voice instances are summed into a per-edge summing GainNode (the voice-mix boundary).
+   - At a **global → voice** edge, one global signal fans out to every voice instance (e.g. a shared LFO).
+4. **Diff** — compare the new flattened graph with the previously built one by node ID and edge ID. The result is a set of ops: `addNode`, `removeNode`, `setParam`, `connect`, `disconnect`, `changeDomain`.
+5. **Patch** — apply the ops to the live Web Audio graph. Global nodes are built once. Voice nodes are built × N voices.
+
+### 6.2 Hot-patching rules
+
+- **Param change:** `AudioParam.setTargetAtTime(value, now, 0.01)`. This smooths changes and avoids clicks.
+- **Add/remove node or edge:** build or dispose the node in every instance, then crossfade new connections over about 5 ms with a temporary GainNode ramp.
+- **Domain change or voice-count change:** rebuild only the affected nodes. Ringing voices are released first.
+- Structural ops are batched per animation frame so dragging doesn't thrash the engine.
+
+### 6.3 Voices & NoteBus
+
+```ts
+type NoteEvent =
+  | { kind: 'noteOn'; note: number; velocity: number; time?: number; source: string }
+  | { kind: 'noteOff'; note: number; time?: number; source: string }
+  | { kind: 'allNotesOff' };
+```
+
+- **NoteBus:** an event emitter. On-screen keyboard, Web MIDI and the future Sequencer publish to it. Events carry an optional `time` (AudioContext time), so the sequencer can schedule notes with look-ahead.
+- **VoiceAllocator:** a fixed pool of N voices. It picks a free voice first. When none are free, it steals the oldest _released_ voice, then the oldest held voice. On steal it does a fast 5 ms fade, then retriggers.
+- On noteOn, a voice's pitch `ConstantSourceNode.offset` is set to `440·2^((n−69)/12)`, gate is set to 1 and velocity is set. On noteOff, gate is set to 0.
+- A voice counts as "free" after its gate is off and its envelope output has stayed below −80 dB for 50 ms. The ADSR worklet reports this via `port.postMessage`.
+
+### 6.4 AudioContext lifecycle
+
+- The AudioContext is created lazily on the first user gesture. Until then a "Click to enable audio" banner is shown.
+- Worklet modules are loaded once (`audioWorklet.addModule`) before the first build.
+- **Status bar:** shows sample rate, active voices, and an estimated CPU figure from `AudioContext` render-capacity where available. Elsewhere it uses a main-thread estimate.
+
+### 6.5 Test hooks
+
+In test mode (`?test=1` or `import.meta.env.MODE === 'test'`), the engine exposes `window.__fmTest`:
+
+- `getLevel()` returns RMS and peak dB at the master bus.
+- `getPeakFrequency()` returns the dominant frequency from an FFT on an analyser tap.
+- `getSpectrum()`
+- `getVoiceCount()`
+- `getGraphSnapshot()`
+- `noteOn(n, v)` / `noteOff(n)`
+
+e2e tests use these to check behaviour instead of pixels.
+
+## 7. UI / UX
+
+### 7.1 Layout (Obsidian-inspired)
+
+```
+┌──┬──────────────┬──────────────────────────────────┬──────────────┐
+│R │ Left sidebar │ [Tab: E.Piano] [Tab: Bell] [+]   │ Right sidebar│
+│i │ ▸ Nodes      │                                  │ Inspector    │
+│b │   (search,   │        Node graph canvas         │  params      │
+│b │   categories)│        (minimap bottom-right)    │  scope       │
+│o │ ▸ Patches    │                                  │  spectrum    │
+│n │   (library)  │                                  │              │
+├──┴──────────────┴──────────────────────────────────┴──────────────┤
+│                 On-screen piano keyboard (collapsible)            │
+├───────────────────────────────────────────────────────────────────┤
+│ Status: ● Audio on · 48 kHz · Voices 3/8 · CPU 7% · MIDI: Arturia │
+└───────────────────────────────────────────────────────────────────┘
+```
+
+- **Ribbon (far left):** toggle left sidebar, command palette, new patch, audio on/off (panic), settings.
+- **Sidebars:** collapsible and resizable. Their widths are saved to localStorage.
+- **Tabs:** several open patches, each with its own undo history. Only the active tab drives the audio engine.
+- **Command palette (Ctrl/Cmd+P):** fuzzy search over commands (add node X, new patch, export, toggle sidebars, panic…).
+
+### 7.2 Theme
+
+CSS custom properties mirror Obsidian's dark theme variable names:
+
+```css
+--background-primary: #1e1e1e;
+--background-secondary: #262626;
+--background-modifier-border: #363636;
+--background-modifier-hover: rgba(255, 255, 255, 0.075);
+--text-normal: #dadada;
+--text-muted: #a3a3a3;
+--text-faint: #666666;
+--interactive-accent: #7f6df2;
+--interactive-accent-hover: #8875ff;
+--font-interface: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+--font-monospace: 'JetBrains Mono', Menlo, monospace;
+--radius-s: 4px;
+--radius-m: 8px;
+```
+
+- Nodes are rounded cards on `--background-secondary`, with a 1px border. The header shows the category icon and the label. When selected, the node gets an accent outline.
+- Edges are coloured by port type. Edges in a modulation path are drawn dashed.
+- Knobs and sliders are custom components: drag vertically, Shift+drag for fine control, double-click to reset, and click the value to type it in.
+
+### 7.3 Editor interactions
+
+- Drag from the palette to add a node. Right-click the canvas to open a searchable add-node menu at the cursor.
+- Drag a wire into empty space to open the add-node menu, filtered to compatible nodes. Picking one connects it automatically.
+- Box-select (drag on empty canvas). Shift-click adds to the selection.
+- Ctrl+C / Ctrl+V / Ctrl+D copy, paste and duplicate, keeping edges inside the selection. Delete/Backspace removes nodes or edges.
+- Ctrl+Z / Ctrl+Shift+Z undo and redo. Param drags are coalesced into one history step.
+- Snap to grid (toggle; 16px grid). Minimap.
+- Ctrl+G groups the selection into a subpatch. Double-click a group to enter it (breadcrumb navigation). Ctrl+Shift+G ungroups.
+- Comments are resizable sticky notes with markdown text.
+- An invalid connection attempt shows a red wire preview and a tooltip explaining why.
+
+## 8. Persistence
+
+- **Format:** `PatchDoc` JSON, validated with `zod`. `schemaVersion` starts at 1, and an ordered `migrations[]` array upgrades old documents.
+- **Library:** IndexedDB database `fm-synth`, with stores `patches` (keyed by id) and `settings`.
+- **Autosave:** the active patch is autosaved, debounced to 1 s after changes. Tabs that haven't been saved show a dirty indicator.
+- **Import/export:** `.fmpatch.json` files via file picker or drag-and-drop onto the window.
+- **Factory presets:** bundled under `src/persistence/presets/*.json` and read-only. Use "Save As" to copy one into your library. Planned presets: DX E.Piano, Tubular Bell, FM Bass, Brass, Metallic Pad, Kick/Perc. These double as test fixtures.
+
+## 9. Sequencer (future — design provisions)
+
+- **Global Transport** (in the engine): tempo and play/stop, with a look-ahead scheduler (25 ms tick, 100 ms horizon) that uses `AudioContext.currentTime`. `PatchDoc.settings.tempo` is reserved for it.
+- **Sequencer node:** global domain. Steps live in `GraphNode.data`. It publishes timed `NoteEvent`s to the NoteBus, so it drives polyphony exactly like the keyboard. It can also output raw pitch/gate/control signals for modulation use.
+- **Clock/gate ports:** clock and gate port types are designed in now, so no model changes are needed later.
+
+## 10. Testing Strategy
+
+| Layer              | Tool                                                                            | Scope                                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit               | Vitest (jsdom)                                                                  | Model ops, connection validation, cycle detection, flattening, domain resolution, differ ops, migrations, voice allocator, NoteBus, stores, undo/redo |
+| Component          | Vitest + React Testing Library                                                  | Knobs, inspector, palette, command palette, tabs, sidebars                                                                                            |
+| Engine integration | Vitest + `standardized-audio-context-mock`                                      | Builder/patcher wiring correctness (which nodes are created and connected, param scheduling)                                                          |
+| DSP                | Vitest browser mode (Playwright provider, Chromium) using `OfflineAudioContext` | Rendered output: operator frequency, FM sideband positions vs. index, ADSR timing, filter response, worklet correctness, no NaN/denormals             |
+| E2E                | Playwright (Chromium)                                                           | User flows via the real UI + `window.__fmTest` audio assertions                                                                                       |
+
+Rules:
+
+- Each phase in the implementation plan ends with **e2e tests covering that feature**, run alongside the tests relevant to the changed files. The full suite runs after large changes.
+- e2e uses `data-testid` attributes on interactive elements. It launches Chromium with `--autoplay-policy=no-user-gesture-required`.
+- **Coverage targets:** ≥ 90% for `model/`, `audio/` compiler and `input/`. UI coverage comes from component and e2e tests.
+- **CI:** lint → typecheck → unit/component → DSP (browser) → build → e2e. Playwright traces are uploaded on failure.
+
+## 11. Project Structure
+
+```
+fm-synth/
+├─ docs/                     DESIGN.md, IMPLEMENTATION_PLAN.md
+├─ e2e/                      Playwright specs + fixtures/helpers
+├─ public/
+├─ src/
+│  ├─ app/                   App root, providers
+│  ├─ ui/                    layout/, graph/, inspector/, keyboard/, controls/, theme/
+│  ├─ state/                 patchStore, uiStore, libraryStore, engineStore
+│  ├─ model/                 types, schema (zod), migrations, graph ops, validation
+│  ├─ nodes/                 registry.ts + one folder per node type
+│  ├─ audio/                 engine, compiler/ (flatten, domains, diff, patch), voices, worklets/
+│  ├─ input/                 noteBus, midi, keyboard
+│  ├─ commands/              command registry, fuzzy matching, hotkeys
+│  ├─ persistence/           idb, importExport, presets/
+│  └─ test/                  shared test utils, audio test helpers
+├─ .github/workflows/ci.yml
+├─ playwright.config.ts, vitest.config.ts, vite.config.ts, tsconfig*.json
+└─ package.json (pnpm)
+```
+
+## 12. Risks & Mitigations
+
+| Risk                                                  | Mitigation                                                                                                                                   |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web Audio graph cost × voices (8 voices × many nodes) | Domain resolution keeps effects global; disposing idle voices' heavy nodes is an optional optimisation; profile in Phase 7                   |
+| Clicks on hot-patch                                   | Param smoothing, crossfaded structural changes, batching                                                                                     |
+| Worklet + Vite bundling                               | Use the `?worker&url` / `new URL(..., import.meta.url)` pattern; covered by an e2e smoke test of the production build                        |
+| Audio assertions being flaky in e2e                   | Assert with tolerances via analyser (frequency bins, dB thresholds), not exact samples; precise checks live in OfflineAudioContext DSP tests |
+| Firefox/Safari gaps (Web MIDI, render capacity)       | Feature-detect; hide or disable affected UI with an explanatory tooltip                                                                      |
