@@ -20,6 +20,8 @@ export interface PortSpec {
   type: PortType;
   /** Cycles may pass through this input (e.g. Delay input, Operator feedback). */
   feedback?: boolean;
+  /** Extra source types this input accepts beyond the port-type rules (e.g. Scope inputs take gates). */
+  accepts?: readonly PortType[];
   /** Set when the input is a parameter's modulation socket; holds the param id. */
   param?: string;
 }

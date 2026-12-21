@@ -1,5 +1,5 @@
 import { findNode } from './graph';
-import { PORT_TYPE_LABELS, canConnectTypes } from './ports';
+import { PORT_TYPE_LABELS, canConnectToPort } from './ports';
 import type { Graph, PortRef, PortResolver, PortSpec } from './types';
 
 export interface ConnectionRequest {
@@ -76,7 +76,7 @@ export function validateConnection(
   if (!sourcePort || !targetPort) {
     return fail('unknown-port', 'Connections must go from an output to an input.');
   }
-  if (!canConnectTypes(sourcePort.type, targetPort.type)) {
+  if (!canConnectToPort(sourcePort.type, targetPort)) {
     return fail(
       'incompatible-types',
       `${PORT_TYPE_LABELS[sourcePort.type]} outputs can't connect to ${PORT_TYPE_LABELS[

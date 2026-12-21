@@ -17,7 +17,8 @@ export const scopeNode: NodeDefinition = {
   keywords: ['oscilloscope', 'analyser', 'analyzer', 'fft', 'visualiser', 'meter'],
   defaultDomain: 'global',
   width: 280,
-  inputs: CHANNELS.map((i) => port(scopeInputId(i), `In ${i + 1}`, 'audio')),
+  // Scopes are probes: their inputs also take gates (shown as 0/1 square waves).
+  inputs: CHANNELS.map((i) => port(scopeInputId(i), `In ${i + 1}`, 'audio', { accepts: ['gate'] })),
   outputs: CHANNELS.map((i) => port(scopeOutputId(i), `Out ${i + 1}`, 'audio')),
   params: [
     choice(

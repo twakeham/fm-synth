@@ -8,7 +8,8 @@ import { Knob } from '@/ui/controls/Knob';
 import type { SynthFlowNode } from './flowAdapter';
 
 function portTitle(port: PortSpec): string {
-  return `${port.label} (${port.type}${port.feedback ? ', feedback' : ''})`;
+  const accepts = port.accepts?.length ? `, also accepts ${port.accepts.join('/')}` : '';
+  return `${port.label} (${port.type}${port.feedback ? ', feedback' : ''}${accepts})`;
 }
 
 interface ParamControlProps {

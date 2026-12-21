@@ -1,4 +1,4 @@
-import type { PortType } from './types';
+import type { PortSpec, PortType } from './types';
 
 export const PORT_TYPE_LABELS: Record<PortType, string> = {
   audio: 'Audio',
@@ -20,4 +20,9 @@ const ALLOWED: Record<PortType, ReadonlySet<PortType>> = {
 
 export function canConnectTypes(source: PortType, target: PortType): boolean {
   return ALLOWED[source].has(target);
+}
+
+/** Type rule for a concrete input: the matrix, plus any extra types the input accepts. */
+export function canConnectToPort(source: PortType, target: PortSpec): boolean {
+  return canConnectTypes(source, target.type) || (target.accepts?.includes(source) ?? false);
 }

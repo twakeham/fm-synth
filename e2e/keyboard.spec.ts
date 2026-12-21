@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { enableAudio, expectPeakNear, expectSilent, getLevel } from './helpers/audio';
-import { addNode, dragWire, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
+import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
 import { runCommand } from './helpers/shell';
 
 test.use({ viewport: { width: 1600, height: 900 } });
@@ -87,4 +87,18 @@ test('the panic command releases stuck notes', async ({ page }) => {
   await runCommand(page, 'all notes off');
   await expectSilent(page);
   await expect(page.getByTestId('piano-key-69')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a gate can be watched on a scope', async ({ page }) => {
+  const kb = await addNode(page, 'keyboard');
+  const scope = await addNode(page, 'scope');
+  await wire(page, kb, 'gate', scope, 'in1');
+  expect((await getGraph(page)).edges).toHaveLength(1);
+  const canvas = nodeEl(page, scope).getByTestId('scope-canvas');
+  await expect(canvas).toHaveAttribute('data-signal', 'false');
+
+  await pressKey(page, 60);
+  await expect(canvas).toHaveAttribute('data-channels', '1');
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute('data-signal', 'false');
 });

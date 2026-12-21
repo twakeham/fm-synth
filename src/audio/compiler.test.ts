@@ -42,6 +42,16 @@ describe('compileGraph', () => {
     expect(edges.get('audio')?.amount).toBe(1);
   });
 
+  it('keeps edges into inputs that accept extra types (gate into a scope)', () => {
+    const g = graph();
+    g.nodes.push(nodeRegistry.createNode('keyboard', { x: 0, y: 0 }, 'kb'));
+    g.nodes.push(nodeRegistry.createNode('scope', { x: 0, y: 0 }, 'sc'));
+    g.edges = [
+      { id: 'gate', source: { node: 'kb', port: 'gate' }, target: { node: 'sc', port: 'in1' } },
+    ];
+    expect([...compileGraph(g).edges.keys()]).toEqual(['gate']);
+  });
+
   it('drops edges with incompatible port types (e.g. from hand-edited patches)', () => {
     const g = graph();
     g.edges = [

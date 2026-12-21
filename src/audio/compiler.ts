@@ -1,5 +1,5 @@
 import { defaultParamValues } from '@/model/params';
-import { canConnectTypes } from '@/model/ports';
+import { canConnectToPort } from '@/model/ports';
 import type { Graph, ParamValue, PortRef } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 
@@ -53,7 +53,7 @@ export function compileGraph(graph: Graph, registry: NodeRegistry = nodeRegistry
     const targetPort = registry
       .getPorts(target.type)
       ?.inputs.find((p) => p.id === edge.target.port);
-    if (!sourcePort || !targetPort || !canConnectTypes(sourcePort.type, targetPort.type)) continue;
+    if (!sourcePort || !targetPort || !canConnectToPort(sourcePort.type, targetPort)) continue;
     edges.set(edge.id, {
       id: edge.id,
       source: edge.source,

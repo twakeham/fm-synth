@@ -42,7 +42,7 @@ export function port(
   id: string,
   label: string,
   type: PortType,
-  options: Pick<PortSpec, 'feedback'> = {},
+  options: Pick<PortSpec, 'feedback' | 'accepts'> = {},
 ): PortSpec {
   return { id, label, type, ...options };
 }

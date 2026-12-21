@@ -17,6 +17,10 @@ const PORTS: Record<string, NodePorts> = {
     inputs: [{ id: 'in', label: 'In', type: 'audio', feedback: true }],
     outputs: [{ id: 'out', label: 'Out', type: 'audio' }],
   },
+  probe: {
+    inputs: [{ id: 'in', label: 'In', type: 'audio', accepts: ['gate'] }],
+    outputs: [],
+  },
   kbd: {
     inputs: [],
     outputs: [
@@ -40,7 +44,14 @@ const req = (from: string, out: string, to: string, input: string): ConnectionRe
 
 function graphWith(...edges: ConnectionRequest[]): Graph {
   let g: Graph = {
-    nodes: [n('k', 'kbd'), n('a', 'osc'), n('b', 'osc'), n('c', 'osc'), n('d', 'delay')],
+    nodes: [
+      n('k', 'kbd'),
+      n('a', 'osc'),
+      n('b', 'osc'),
+      n('c', 'osc'),
+      n('d', 'delay'),
+      n('p', 'probe'),
+    ],
     edges: [],
   };
   edges.forEach((e, i) => (g = addEdge(g, { id: `e${i}`, ...e })));
@@ -77,6 +88,11 @@ describe('validateConnection', () => {
       code: 'incompatible-types',
       message: "Gate outputs can't connect to audio inputs.",
     });
+  });
+
+  it('lets an input accept extra source types beyond the matrix', () => {
+    expect(code(graphWith(), req('k', 'gate', 'p', 'in'))).toBe('ok');
+    expect(code(graphWith(), req('k', 'pitch', 'p', 'in'))).toBe('incompatible-types');
   });
 
   it('rejects duplicates but allows several sources into one input', () => {
