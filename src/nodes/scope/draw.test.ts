@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   SPECTRUM_MAX_HZ,
   SPECTRUM_MIN_HZ,
+  amplitudeToY,
   columnFrequency,
   estimateFrequency,
   findSharedTrigger,
   findTrigger,
   peakAmplitude,
   spectrumPoints,
+  updateClipHold,
   waveformPoints,
 } from './draw';
 
@@ -31,6 +33,12 @@ describe('waveformPoints', () => {
   it('maps ±1 to 90% of the half-height and returns one point per column', () => {
     const points = waveformPoints(Float32Array.from([1, -1]), 0, 2, 2, 100);
     expect(points).toEqual([5, 95]);
+  });
+
+  it('scales by the display range and pins values beyond it', () => {
+    expect(waveformPoints(Float32Array.from([2, 1]), 0, 2, 2, 100, 2)).toEqual([5, 27.5]);
+    expect(waveformPoints(Float32Array.from([2]), 0, 1, 1, 100, 1)).toEqual([5]);
+    expect(amplitudeToY(1, 100, 2)).toBe(27.5);
   });
 
   it('centres silence and clamps out-of-range samples', () => {
@@ -71,6 +79,41 @@ describe('findSharedTrigger', () => {
     const silent = new Float32Array(400);
     expect(findSharedTrigger([silent, sine(400, 100, 25.5)], 100)).toBe(75);
     expect(findSharedTrigger([silent, silent], 100)).toBe(0);
+  });
+});
+
+describe('updateClipHold', () => {
+  it('lights channels whose peak exceeds full scale and holds them for a while', () => {
+    const hold = new Map<number, number>();
+    expect(
+      updateClipHold(
+        hold,
+        new Map([
+          [0, 2],
+          [1, 0.9],
+          [2, 1],
+        ]),
+        0,
+        1000,
+      ),
+    ).toEqual([0]);
+    // Back under full scale, but still within the hold time.
+    expect(updateClipHold(hold, new Map([[0, 0.5]]), 999, 1000)).toEqual([0]);
+    expect(updateClipHold(hold, new Map([[0, 0.5]]), 1000, 1000)).toEqual([]);
+  });
+
+  it('reports several channels in order', () => {
+    const hold = new Map<number, number>();
+    expect(
+      updateClipHold(
+        hold,
+        new Map([
+          [3, 1.5],
+          [1, 4],
+        ]),
+        0,
+      ),
+    ).toEqual([1, 3]);
   });
 });
 

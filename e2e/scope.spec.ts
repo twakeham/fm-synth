@@ -139,3 +139,34 @@ test.describe('with live audio', () => {
     expect(counts.purple).toBe(0);
   });
 });
+
+test.describe('range and clipping', () => {
+  test.beforeEach(async ({ page }) => {
+    await enableAudio(page);
+  });
+
+  test('warns when a signal exceeds full scale, with an adjustable range', async ({ page }) => {
+    // Level 1.0 plus a full-depth modulator into Level swings the gain 0..2 (peaks of ±2).
+    const modulator = await addNode(page, 'operator');
+    const carrier = await addNode(page, 'operator');
+    const scope = await addNode(page, 'scope');
+    await wire(page, modulator, 'out', carrier, 'level');
+    await wire(page, carrier, 'out', scope, 'in1');
+    const canvas = scopeCanvas(page, scope);
+
+    await expect(canvas).toHaveAttribute('data-clipping', '1');
+    await expect(nodeEl(page, scope).getByTestId('scope-clip')).toHaveText(/clip 1/i);
+    await expect(canvas).toHaveAttribute('data-range', '1');
+
+    await page.getByRole('combobox', { name: 'Scope / Spectrum Range' }).selectOption('2');
+    await expect(canvas).toHaveAttribute('data-range', '2');
+    await expect(nodeEl(page, scope).locator('.scope-range')).toHaveText('±2');
+
+    // Level 0 leaves pure ring modulation (gain -1..1): back within full scale.
+    await page.getByRole('slider', { name: 'Operator Level' }).nth(1).focus();
+    await page.keyboard.press('Home');
+    await expect(canvas).toHaveAttribute('data-clipping', '');
+    await expect(nodeEl(page, scope).getByTestId('scope-clip')).toBeHidden();
+    await expect(canvas).toHaveAttribute('data-signal', 'true');
+  });
+});

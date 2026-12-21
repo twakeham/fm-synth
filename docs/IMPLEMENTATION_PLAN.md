@@ -113,6 +113,9 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
   - The node body draws a live canvas. Scope view is a waveform with an adjustable time window, triggered on the first channel that has a signal; all channels share that trigger, so phase relationships between them stay visible. Spectrum view is log-frequency (20 Hz–20 kHz, −100 to 0 dB).
   - **Static preview:** while live audio isn't running (before it starts, or while paused), `ScopePreview` (`src/audio/preview.ts`) renders the patch offline. It uses the same runtime on an `OfflineAudioContext` and renders 12288 samples (≈0.26 s). The renders are debounced and never overlap. Scopes draw that snapshot with a "Preview" badge, so the picture follows parameter changes. When audio is running, scopes switch to the live analysers and the preview stops rendering.
   - Drawing runs on requestAnimationFrame and pauses when the scope is off-screen.
+  - **Range** (±0.25 to ±8) sets the waveform's vertical scale. When the range is wider than ±1, dashed red lines mark full scale (±1.0).
+  - **Clip warning:** a red **CLIP n** badge and a red legend number appear when a channel's peak exceeds ±1.0, which would clip if sent to the output. The warning holds for 1 s. Detection uses time-domain data in both views.
+    - Note: modulation adds to the knob value, so Level 1.0 plus a full-depth modulator gives gain 0..2 and peaks of ±2.
   - Node definitions gained `Body` (custom node UI, which receives the connected input ids) and `width`.
   - Node UIs read analysers and preview captures through `audio/probes.ts`, which avoids an import cycle between the registry and the engine.
   - 🧪 Trigger (single and shared), frequency estimate, waveform and spectrum mapping.

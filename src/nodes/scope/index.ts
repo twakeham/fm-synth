@@ -28,6 +28,19 @@ export const scopeNode: NodeDefinition = {
       ],
       'scope',
     ),
+    choice(
+      'range',
+      'Range',
+      [
+        ['0.25', '±0.25'],
+        ['0.5', '±0.5'],
+        ['1', '±1'],
+        ['2', '±2'],
+        ['4', '±4'],
+        ['8', '±8'],
+      ],
+      '1',
+    ),
     num('window', 'Time', 1, 100, 10, {
       unit: 'ms',
       curve: 'exponential',

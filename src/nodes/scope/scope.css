@@ -51,6 +51,32 @@
   opacity: 1;
 }
 
+.scope-legend-item.is-clipping .scope-legend-label {
+  color: var(--text-error);
+  font-weight: 700;
+}
+
+.scope-clip {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 0 5px;
+  border-radius: var(--radius-s);
+  background: var(--text-error);
+  color: var(--text-on-accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.scope-range {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 9px;
+}
+
 .scope-legend-label {
   color: var(--text-muted);
   font-family: var(--font-monospace);

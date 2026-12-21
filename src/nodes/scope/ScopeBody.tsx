@@ -4,12 +4,15 @@ import { getLiveAnalysers, getPreviewCapture } from '@/audio/probes';
 import type { NodeBodyProps } from '../types';
 import { SCOPE_CHANNELS, scopeInputId } from './audio';
 import {
+  FULL_SCALE,
   SILENCE_AMPLITUDE,
   SPECTRUM_MIN_DB,
+  amplitudeToY,
   estimateFrequency,
   findSharedTrigger,
   peakAmplitude,
   spectrumPoints,
+  updateClipHold,
   waveformPoints,
 } from './draw';
 import './scope.css';
@@ -25,12 +28,19 @@ interface DisplayStatus {
   source: Source;
   /** 1-based channel numbers currently showing a signal. */
   active: string;
+  /** 1-based channel numbers whose clip warning is lit. */
+  clipping: string;
   /** Channel-1 fundamental (Hz, 0.1 resolution) in scope mode; null otherwise. */
   frequency: number | null;
 }
 
+const INITIAL_STATUS: DisplayStatus = { source: 'none', active: '', clipping: '', frequency: null };
+
 const sameStatus = (a: DisplayStatus, b: DisplayStatus) =>
-  a.source === b.source && a.active === b.active && a.frequency === b.frequency;
+  a.source === b.source &&
+  a.active === b.active &&
+  a.clipping === b.clipping &&
+  a.frequency === b.frequency;
 
 function cssVar(el: Element, name: string, fallback: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
@@ -43,13 +53,10 @@ function cssVar(el: Element, name: string, fallback: string): string {
  */
 export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<DisplayStatus>({
-    source: 'none',
-    active: '',
-    frequency: null,
-  });
+  const [status, setStatus] = useState<DisplayStatus>(INITIAL_STATUS);
   const mode = node.params['mode'] === 'spectrum' ? 'spectrum' : 'scope';
   const windowMs = numberParam(node.params['window'], 10);
+  const range = Number(node.params['range']) > 0 ? Number(node.params['range']) : 1;
   const connected = useMemo(
     () => ALL_CHANNELS.filter((ch) => connectedInputs.has(scopeInputId(ch))),
     [connectedInputs],
@@ -66,6 +73,7 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
       channels: CHANNEL_COLOR_VARS.map((v, i) => cssVar(canvas, v, CHANNEL_FALLBACK_COLORS[i]!)),
       grid: cssVar(canvas, '--background-modifier-border', '#363636'),
       text: cssVar(canvas, '--text-faint', '#666'),
+      clip: cssVar(canvas, '--text-error', '#fb464c'),
     };
     let visible = true;
     const observer =
@@ -83,7 +91,8 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
       }
       return b;
     };
-    let last: DisplayStatus = { source: 'none', active: '', frequency: null };
+    let last = INITIAL_STATUS;
+    const clipHold = new Map<number, number>();
     let raf = 0;
 
     const draw = () => {
@@ -119,44 +128,75 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
       const source: Source = live ? 'live' : capture ? 'preview' : 'none';
       const sampleRate = live?.[0]?.context.sampleRate ?? capture?.sampleRate ?? 48000;
 
-      const series: { channel: number; data: Float32Array }[] = [];
+      // Time-domain data is read in both views: it drives clip detection.
+      const series: { channel: number; wave: Float32Array; spectrum?: Float32Array }[] = [];
+      const peaks = new Map<number, number>();
       for (const channel of channels) {
         const analyser = live?.[channel];
-        let data: Float32Array | undefined;
-        if (mode === 'scope') {
-          if (analyser) {
-            const b = buffer(channel, analyser.fftSize);
-            analyser.getFloatTimeDomainData(b);
-            data = b;
-          } else data = capture?.timeDomain[channel];
-        } else if (analyser) {
-          const b = buffer(channel, analyser.frequencyBinCount);
-          analyser.getFloatFrequencyData(b);
-          data = b;
-        } else data = capture?.spectrum[channel];
-        const hasSignal =
-          data &&
-          (mode === 'scope'
-            ? peakAmplitude(data) > SILENCE_AMPLITUDE
-            : data.some((db) => db > SPECTRUM_MIN_DB + 10));
-        if (data && hasSignal) series.push({ channel, data });
+        let wave: Float32Array | undefined;
+        let spectrum: Float32Array | undefined;
+        if (analyser) {
+          const w = buffer(channel, analyser.fftSize);
+          analyser.getFloatTimeDomainData(w);
+          wave = w;
+          if (mode === 'spectrum') {
+            const s = buffer(channel + SCOPE_CHANNELS, analyser.frequencyBinCount);
+            analyser.getFloatFrequencyData(s);
+            spectrum = s;
+          }
+        } else {
+          wave = capture?.timeDomain[channel];
+          spectrum = mode === 'spectrum' ? capture?.spectrum[channel] : undefined;
+        }
+        if (!wave) continue;
+        const peak = peakAmplitude(wave);
+        peaks.set(channel, peak);
+        if (peak <= SILENCE_AMPLITUDE) continue;
+        series.push(spectrum ? { channel, wave, spectrum } : { channel, wave });
+      }
+      const clipping = updateClipHold(clipHold, peaks, performance.now());
+
+      if (mode === 'scope' && range > FULL_SCALE) {
+        // Mark full scale so overshoot is easy to judge.
+        g.strokeStyle = colors.clip;
+        g.globalAlpha = 0.5;
+        g.setLineDash([4 * dpr, 4 * dpr]);
+        g.beginPath();
+        for (const level of [FULL_SCALE, -FULL_SCALE]) {
+          const y = amplitudeToY(level, height, range);
+          g.moveTo(0, y);
+          g.lineTo(width, y);
+        }
+        g.stroke();
+        g.setLineDash([]);
+        g.globalAlpha = 1;
       }
 
       const length = mode === 'scope' ? Math.max(2, Math.round((windowMs / 1000) * sampleRate)) : 0;
       const trigger =
         mode === 'scope'
           ? findSharedTrigger(
-              series.map((s) => s.data),
+              series.map((s) => s.wave),
               length,
             )
           : 0;
 
-      for (const { channel, data } of series) {
+      for (const { channel, wave, spectrum } of series) {
         const color = colors.channels[channel]!;
         const points =
           mode === 'scope'
-            ? waveformPoints(data, trigger, Math.min(length, data.length - trigger), width, height)
-            : spectrumPoints(data, sampleRate, width, height);
+            ? waveformPoints(
+                wave,
+                trigger,
+                Math.min(length, wave.length - trigger),
+                width,
+                height,
+                range,
+              )
+            : spectrum
+              ? spectrumPoints(spectrum, sampleRate, width, height)
+              : null;
+        if (!points) continue;
         g.strokeStyle = color;
         g.lineWidth = 1.5 * dpr;
         g.lineJoin = 'round';
@@ -186,10 +226,11 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
       }
 
       const lead = series.find((s) => s.channel === 0);
-      const frequency = mode === 'scope' && lead ? estimateFrequency(lead.data, sampleRate) : null;
+      const frequency = mode === 'scope' && lead ? estimateFrequency(lead.wave, sampleRate) : null;
       const next: DisplayStatus = {
         source,
         active: series.map((s) => s.channel + 1).join(','),
+        clipping: clipping.map((ch) => ch + 1).join(','),
         frequency: frequency === null ? null : Math.round(frequency * 10) / 10,
       };
       if (!sameStatus(next, last)) {
@@ -203,7 +244,9 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
       cancelAnimationFrame(raf);
       observer?.disconnect();
     };
-  }, [nodeId, mode, windowMs, connectedKey]);
+  }, [nodeId, mode, windowMs, range, connectedKey]);
+
+  const clippingChannels = status.clipping ? status.clipping.split(',').map(Number) : [];
 
   return (
     <div className="scope-body">
@@ -216,11 +259,23 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
           aria-label={mode === 'scope' ? 'Waveform display' : 'Spectrum display'}
           data-testid="scope-canvas"
           data-mode={mode}
+          data-range={range}
           data-source={status.source}
           data-signal={status.active !== ''}
           data-channels={status.active}
+          data-clipping={status.clipping}
           data-frequency={status.frequency ?? ''}
         />
+        {clippingChannels.length > 0 && (
+          <span
+            className="scope-clip"
+            role="alert"
+            title="Signal exceeds ±1.0 (full scale) and would clip if sent to the output"
+            data-testid="scope-clip"
+          >
+            Clip {status.clipping}
+          </span>
+        )}
         {status.source === 'preview' && status.active !== '' && (
           <span className="scope-badge" title="Audio is off: showing an offline-rendered preview">
             Preview
@@ -232,20 +287,26 @@ export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
           {ALL_CHANNELS.map((ch) => (
             <span
               key={ch}
-              className={`scope-legend-item${connected.includes(ch) ? ' is-connected' : ''}`}
+              className={`scope-legend-item${connected.includes(ch) ? ' is-connected' : ''}${
+                clippingChannels.includes(ch + 1) ? ' is-clipping' : ''
+              }`}
               style={{ color: `var(${CHANNEL_COLOR_VARS[ch]})` }}
             >
               ● <span className="scope-legend-label">{ch + 1}</span>
             </span>
           ))}
         </div>
-        {mode === 'spectrum' && (
+        {mode === 'spectrum' ? (
           <div className="scope-axis" aria-hidden="true">
             <span>20</span>
             <span>200</span>
             <span>2k</span>
             <span>20k Hz</span>
           </div>
+        ) : (
+          <span className="scope-range" aria-hidden="true">
+            ±{range}
+          </span>
         )}
       </div>
     </div>
