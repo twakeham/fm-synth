@@ -131,7 +131,13 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
   - Commands: "Show scope panel", "Show keyboard panel". The bottom panel toggle is renamed "Toggle bottom panel".
   - 🧪 ScopePanel (empty states, options, both-way selection sync, settings), bottom-height and scope-settings store logic, bottom resize handle.
   - 🌐 Add from the empty state. Choose a source, which highlights it and shows its channels. Panel range is independent of the node. Canvas selection switches the panel. Tab, settings and height persist after reload.
-- Next: Gain, Mixer, Constant, then the rest as their phases need them. The larger inspector view of the scope arrives with the inspector in Phase 6.
+- **Gain / VCA, Mixer, Constant ✅:**
+  - **Gain:** out = in × (Gain + modulation). Set Gain to 0 and drive the Gain socket to use it as a VCA.
+  - **Mixer:** four channels, each with a level (each level is modulatable), summed.
+  - **Constant:** a `ConstantSourceNode`. Its Value socket adds to the knob, and it's useful as an offset or for frequency shifts.
+  - 🔊 Gain scaling, VCA, silence at 0. Mixer sum at channel levels, plus level modulation. Constant DC, operator frequency offset, socket addition. DSP graph helpers live in `src/test/audio/graphs.ts`.
+  - 🌐 Gain knob silences and restores the tone. Mixer spectrum shows both inputs, and lowering one level removes its peak. Constant shifts an operator's fixed frequency.
+- Next: the rest of the nodes as their phases need them. The larger inspector view of the scope arrives with the inspector in Phase 6.
 
 ## Phase 4 — Note input & polyphony
 

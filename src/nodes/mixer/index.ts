@@ -1,8 +1,9 @@
 import { SlidersVertical } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { MIXER_CHANNELS, createMixerAudio } from './audio';
 
-const CHANNELS = [1, 2, 3, 4] as const;
+const CHANNELS = Array.from({ length: MIXER_CHANNELS }, (_, i) => i + 1);
 
 export const mixerNode: NodeDefinition = {
   type: 'mixer',
@@ -15,4 +16,5 @@ export const mixerNode: NodeDefinition = {
   inputs: CHANNELS.map((n) => port(`in${n}`, `In ${n}`, 'audio')),
   outputs: [port('out', 'Out', 'audio')],
   params: CHANNELS.map((n) => num(`level${n}`, `Level ${n}`, 0, 1, 1)),
+  createAudio: createMixerAudio,
 };

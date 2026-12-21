@@ -42,3 +42,15 @@ export async function expectAudible(page: Page, db = -30): Promise<void> {
     .poll(async () => (await getLevel(page))?.peakDb ?? -Infinity, { message: 'output is audible' })
     .toBeGreaterThan(db);
 }
+
+/** Output spectrum level (dB) near `hz`: the loudest bin within ±2 bins. */
+export async function spectrumDbAt(page: Page, hz: number): Promise<number> {
+  return page.evaluate((target) => {
+    const api = window.__fmTest!;
+    const spectrum = api.getSpectrum();
+    const sampleRate = api.getAudioState().sampleRate;
+    if (!spectrum || !sampleRate) return -Infinity;
+    const bin = Math.round(target / (sampleRate / 2 / spectrum.length));
+    return Math.max(...spectrum.slice(Math.max(0, bin - 2), bin + 3));
+  }, hz);
+}

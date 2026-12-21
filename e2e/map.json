@@ -33,5 +33,8 @@
   "pnpm-lock.yaml": ["*"],
   "vite.config.ts": ["*"],
   "playwright.config.ts": ["*"],
-  "src/ui/scope/": ["e2e/scope-panel.spec.ts"]
+  "src/ui/scope/": ["e2e/scope-panel.spec.ts"],
+  "src/nodes/gain/": ["e2e/nodes.spec.ts"],
+  "src/nodes/mixer/": ["e2e/nodes.spec.ts"],
+  "src/nodes/constant/": ["e2e/nodes.spec.ts"]
 }

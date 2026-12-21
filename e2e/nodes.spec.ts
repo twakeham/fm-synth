@@ -1,0 +1,74 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import {
+  enableAudio,
+  expectAudible,
+  expectPeakNear,
+  expectSilent,
+  spectrumDbAt,
+} from './helpers/audio';
+import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
+
+test.use({ viewport: { width: 1600, height: 900 } });
+
+async function wire(page: Page, from: string, fromPort: string, to: string, toPort: string) {
+  await dragWire(page, handle(page, from, fromPort, 'source'), handle(page, to, toPort, 'target'));
+}
+
+const param = async (page: Page, id: string, name: string) =>
+  (await getGraph(page)).nodes.find((n) => n.id === id)!.params[name] as number;
+
+test.beforeEach(async ({ page }) => {
+  await openEditor(page);
+  await enableAudio(page);
+});
+
+test('Gain scales the signal and silences it at 0', async ({ page }) => {
+  const op = await addNode(page, 'operator');
+  const gain = await addNode(page, 'gain');
+  await wire(page, op, 'out', gain, 'in');
+  await wire(page, gain, 'out', await nodeId(page, 'output'), 'in');
+  await expectPeakNear(page, 440);
+
+  const knob = nodeEl(page, gain).getByRole('slider', { name: 'Gain / VCA Gain' });
+  await knob.focus();
+  await page.keyboard.press('Home');
+  await expectSilent(page);
+
+  await knob.dblclick();
+  await expectAudible(page);
+});
+
+test('Mixer combines inputs, each at its own level', async ({ page }) => {
+  const a = await addNode(page, 'operator');
+  const b = await addNode(page, 'operator');
+  const mixer = await addNode(page, 'mixer');
+  await nodeEl(page, b).getByRole('slider', { name: 'Operator Ratio' }).focus();
+  await page.keyboard.press('PageUp');
+  const highHz = 440 * (await param(page, b, 'ratio'));
+
+  await wire(page, a, 'out', mixer, 'in1');
+  await wire(page, b, 'out', mixer, 'in2');
+  await wire(page, mixer, 'out', await nodeId(page, 'output'), 'in');
+  await expect.poll(() => spectrumDbAt(page, 440)).toBeGreaterThan(-30);
+  await expect.poll(() => spectrumDbAt(page, highHz)).toBeGreaterThan(-30);
+
+  await nodeEl(page, mixer).getByRole('slider', { name: 'Mixer Level 2' }).focus();
+  await page.keyboard.press('Home');
+  await expect.poll(() => spectrumDbAt(page, highHz)).toBeLessThan(-80);
+  expect(await spectrumDbAt(page, 440)).toBeGreaterThan(-30);
+});
+
+test('Constant offsets an operator frequency', async ({ page }) => {
+  const op = await addNode(page, 'operator');
+  const constant = await addNode(page, 'constant');
+  await nodeEl(page, op).getByRole('combobox', { name: 'Operator Mode' }).selectOption('fixed');
+  await wire(page, op, 'out', await nodeId(page, 'output'), 'in');
+  await expectPeakNear(page, 440);
+
+  await nodeEl(page, constant).getByRole('slider', { name: 'Constant Value' }).focus();
+  await page.keyboard.press('PageUp');
+  const offset = await param(page, constant, 'value');
+  await wire(page, constant, 'out', op, 'frequency');
+  await expectPeakNear(page, 440 + offset, 4);
+});

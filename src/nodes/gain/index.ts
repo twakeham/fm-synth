@@ -1,6 +1,7 @@
 import { Volume2 } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { createGainAudio } from './audio';
 
 export const gainNode: NodeDefinition = {
   type: 'gain',
@@ -13,4 +14,5 @@ export const gainNode: NodeDefinition = {
   inputs: [port('in', 'In', 'audio')],
   outputs: [port('out', 'Out', 'audio')],
   params: [num('gain', 'Gain', 0, 2, 1)],
+  createAudio: createGainAudio,
 };
