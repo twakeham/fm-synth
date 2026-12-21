@@ -158,7 +158,7 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
 - 🔊 ADSR timing (attack/decay/sustain/release within tolerance). Voice pitch matches the MIDI note. Two voices produce both frequencies.
 - 🌐 Click a piano key: sound plays at the expected pitch and stops after release. A chord gives 3 voices in the status bar. Voice stealing at the limit. A mocked MIDI device plays notes.
 
-Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview with a held note.
+Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and preview with a held note.
 
 ### 4a — Monophonic keyboard ✅
 
@@ -228,6 +228,30 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview
 - 🔊 Pulse width and one edge per note (legato included, none on release). Two notes inside one pulse give two edges; the test fails without the dip. Trig → Retrig re-attacks a legato note, and without it the note stays silent.
 - 🌐 With sustain at 0, a held note dies away and the next legato note is heard again through Trig → Retrig.
 - e2e note: patch-building helpers now assert their wire count, and wire the Output before adding the tall envelope node, whose placement can cover sockets.
+
+### 4c — Polyphony ✅
+
+- **Domains** (`compileGraph` → `resolveVoiceNodes`): each compiled node is `voice` or `global`.
+  - The Keyboard (`voiceSource`) and nodes pinned `voice` are per-voice. So is everything downstream of them, unless it's global: pinned via `node.domain`, or by default (Output, Scope, LFO, Delay, Reverb).
+  - `defaultDomain: 'voice'` on other nodes is only descriptive. Without a Keyboard upstream, an Operator stays global, so a drone patch isn't built 8 times.
+  - `voiceCount` comes from the Keyboard's new **Voices** param (1–16, default 8). 1 = mono: legato, last-note priority, Trig on legato.
+- **Runtime:** voice nodes are built once per voice. Each edge has one link per voice it spans:
+  - voice → voice pairs voice _i_ with voice _i_;
+  - global → voice fans out to every voice;
+  - voice → global sums every voice, each through an **activity gate** (a GainNode driven by a per-voice 0/1 `ConstantSourceNode`), so free voices are silent and don't add up.
+- **Diff:** a node is rebuilt, with its edges, when its domain changes, or when it's a voice node and the voice count changes.
+- **`VoiceAllocator`** (pure):
+  - Poly: same note → retrigger its voice; else the least recently used free voice, then the oldest released, then the oldest held.
+  - Mono: voice 0 stays held while any note is down.
+- **`VoicePool`:**
+  - Sends note events to one voice's Keyboard instance. A steal or retrigger drops that voice's gate for 5 ms (`STEAL_GAP`), so its envelopes re-attack from their current level.
+  - Activity turns on at note-on. On release, the voice is freed when every envelope in it reports idle for at least 50 ms, or immediately if it has no envelope (organ-style 5 ms fade).
+  - The engine collects idle voices every 25 ms. The DSP helper collects them at each step.
+- **UI:** the status bar shows `Voices active/total` for patches with a Keyboard. The `getVoices()` test hook is available.
+- Keyboard patches are now silent until a note plays (the old A4 drone came from a voice that is never active before a note).
+- 🧪 Allocator (free/LRU, steal released before held, retrigger, mono, releaseAll), domain resolution (downstream propagation, global pins, explicit domains, voice count), diff rebuilds on domain or voice-count change.
+- 🔊 Chord (3 notes at once, 3 voices), silence before notes and after an organ-style release, stealing at the voice limit, independent per-voice envelopes, a voice kept through its release and then freed, mono legato. Mono-specific Keyboard/Trig/Retrig tests now use Voices = 1.
+- 🌐 Chord with `Voices 3/8` in the status bar, then back to `0/8`. The Voices knob at 2 steals the oldest note. Envelope voices stay active through their release, then free up.
 
 ## Phase 5 — FM essentials & modulation sources
 

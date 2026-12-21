@@ -13,11 +13,14 @@ import {
 
 const ENV = { attack: 0.01, decay: 0.05, sustain: 0.5, release: 0.05, velocitySens: 1 };
 
-/** Keyboard gate → envelope → output, so rendered samples are the envelope itself. */
+/**
+ * Keyboard gate → envelope → output, so rendered samples are the envelope
+ * itself. Mono, so legato notes share one envelope (as Retrig expects).
+ */
 function envelopeGraph(params: Record<string, number | string> = {}, extra: Partial<Graph> = {}) {
   return {
     nodes: [
-      testNode('keyboard', 'kb'),
+      testNode('keyboard', 'kb', { voices: 1 }),
       testNode('envelope', 'env', { ...ENV, ...params }),
       unityOutput(),
       ...(extra.nodes ?? []),

@@ -11,40 +11,55 @@ import {
 import { diffGraphs, type PatchOp } from './diff';
 import { fadeOutParam, smoothParam } from './params';
 import type { AudioNodeHandle } from './types';
+import { VoicePool, type VoiceStats } from './voicePool';
+
+interface LiveNode {
+  node: CompiledNode;
+  /** One handle for a global node; one per voice for a voice node. */
+  handles: AudioNodeHandle[];
+}
+
+/** One connection of an edge: per voice for voice edges, a single one for global edges. */
+interface Link {
+  source: AudioNode;
+  /** Carries the modulation `amount`, crossfades, and makes disconnection exact. */
+  gain: GainNode;
+  /** Voice → global edges: passes this voice's signal only while the voice is active. */
+  gate?: { node: GainNode; activity: ConstantSourceNode };
+}
 
 interface LiveEdge {
   edge: CompiledEdge;
-  source: AudioNode;
-  /** Per-edge gain: carries the modulation `amount`, crossfades, and makes disconnection exact. */
-  gain: GainNode;
+  links: Link[];
 }
 
 export interface RuntimeOptions {
   registry?: NodeRegistry;
   /** Crossfade time (s) for connecting/disconnecting edges. 0 switches instantly. */
   fadeTime?: number;
+  /** Called when the number of active or total voices changes. */
+  onVoicesChange?: (stats: VoiceStats) => void;
 }
 
 export const DEFAULT_FADE_TIME = 0.005;
 /** Extra wall-clock margin before tearing down faded-out audio nodes (fade lands at 2× fadeTime). */
 const TEARDOWN_MARGIN_MS = 30;
 
-const isAudioParam = (target: AudioNode | AudioParam): target is AudioParam =>
-  'setValueAtTime' in target;
-
 /**
  * Owns the live Web Audio nodes for one graph and hot-patches them: each
  * `update` compiles the graph, diffs it against what's live and applies only
- * the differences. Works with any BaseAudioContext, so DSP tests can drive it
+ * the differences. Voice-domain nodes are built once per voice and driven by
+ * a VoicePool. Works with any BaseAudioContext, so DSP tests can drive it
  * with an OfflineAudioContext.
  */
 export class AudioGraphRuntime {
-  private readonly nodes = new Map<string, AudioNodeHandle>();
+  private readonly nodes = new Map<string, LiveNode>();
   private readonly edges = new Map<string, LiveEdge>();
   private readonly ctx: BaseAudioContext;
   private readonly destination: AudioNode;
   private readonly registry: NodeRegistry;
   private readonly fadeTime: number;
+  private readonly voices: VoicePool;
   private current: CompiledGraph = EMPTY_COMPILED_GRAPH;
 
   constructor(ctx: BaseAudioContext, destination: AudioNode, options: RuntimeOptions = {}) {
@@ -52,6 +67,25 @@ export class AudioGraphRuntime {
     this.destination = destination;
     this.registry = options.registry ?? nodeRegistry;
     this.fadeTime = options.fadeTime ?? DEFAULT_FADE_TIME;
+    this.voices = new VoicePool(
+      ctx,
+      {
+        deliver: (voice, event) => {
+          for (const live of this.voiceNodes()) live.handles[voice]?.onNote?.(event);
+        },
+        isIdle: (voice) => {
+          let reporters = 0;
+          for (const live of this.voiceNodes()) {
+            const handle = live.handles[voice];
+            if (!handle?.isIdle) continue;
+            if (!handle.isIdle()) return false;
+            reporters++;
+          }
+          return reporters ? true : null;
+        },
+      },
+      options.onVoicesChange,
+    );
   }
 
   get nodeIds(): string[] {
@@ -62,14 +96,26 @@ export class AudioGraphRuntime {
     return [...this.edges.keys()];
   }
 
+  get voiceStats(): VoiceStats {
+    return this.voices.stats;
+  }
+
+  /** A node's handle (voice 0's for voice nodes). */
   getHandle(id: string): AudioNodeHandle | undefined {
-    return this.nodes.get(id);
+    return this.nodes.get(id)?.handles[0];
+  }
+
+  /** All of a node's handles: one per voice for voice nodes. */
+  getHandles(id: string): readonly AudioNodeHandle[] {
+    return this.nodes.get(id)?.handles ?? [];
   }
 
   /** Brings the live audio graph in line with `graph`; returns the operations applied. */
   update(graph: Graph): PatchOp[] {
     const next = compileGraph(graph, this.registry);
     const ops = diffGraphs(this.current, next);
+    // Voice nodes are rebuilt by the ops whenever the count changes.
+    this.voices.resize(next.voiceCount);
     this.apply(ops);
     this.current = next;
     return ops;
@@ -111,58 +157,96 @@ export class AudioGraphRuntime {
   clear(): void {
     this.apply(diffGraphs(this.current, EMPTY_COMPILED_GRAPH));
     this.current = EMPTY_COMPILED_GRAPH;
+    this.voices.dispose();
   }
 
-  /** Delivers a note event to every live node that listens for notes. */
+  /** Plays a note event on the voices (no-op when the patch has no voice nodes). */
   dispatchNote(event: NoteEvent): void {
-    for (const handle of this.nodes.values()) handle.onNote?.(event);
+    this.voices.dispatch(event);
+  }
+
+  /** Frees voices whose sound has died away; call regularly while audio runs. */
+  collectIdleVoices(): void {
+    this.voices.collectIdle();
+  }
+
+  private *voiceNodes(): Iterable<LiveNode> {
+    for (const live of this.nodes.values()) if (live.node.domain === 'voice') yield live;
   }
 
   private addNode(node: CompiledNode): void {
     const definition = this.registry.get(node.type);
     if (!definition?.createAudio) return;
+    const count = node.domain === 'voice' ? this.voices.size : 1;
+    const handles: AudioNodeHandle[] = [];
     try {
-      const handle = definition.createAudio(
-        { ctx: this.ctx, destination: this.destination },
-        node.params,
-      );
-      this.nodes.set(node.id, handle);
+      for (let i = 0; i < count; i++) {
+        handles.push(
+          definition.createAudio({ ctx: this.ctx, destination: this.destination }, node.params),
+        );
+      }
+      this.nodes.set(node.id, { node, handles });
     } catch (error) {
       // e.g. a worklet that failed to load: leave the node silent rather than break the patch.
+      for (const handle of handles) handle.dispose();
       console.warn(`Could not create audio for ${node.type} node ${node.id}`, error);
     }
   }
 
   private removeNode(id: string): void {
-    const handle = this.nodes.get(id);
-    if (!handle) return;
-    for (const [edgeId, live] of this.edges) {
-      if (live.edge.source.node === id || live.edge.target.node === id) this.removeEdge(edgeId);
+    const live = this.nodes.get(id);
+    if (!live) return;
+    for (const [edgeId, { edge }] of this.edges) {
+      if (edge.source.node === id || edge.target.node === id) this.removeEdge(edgeId);
     }
     this.nodes.delete(id);
     // Edges fade out first; dispose once they're silent.
-    this.afterFade(() => handle.dispose());
+    this.afterFade(() => live.handles.forEach((handle) => handle.dispose()));
   }
 
   private setParam(nodeId: string, paramId: string, value: ParamValue): void {
-    this.nodes.get(nodeId)?.setParam(paramId, value);
+    for (const handle of this.nodes.get(nodeId)?.handles ?? []) handle.setParam(paramId, value);
   }
 
+  /**
+   * Connects an edge for every voice it spans: voice → voice pairs each voice
+   * with itself, global → voice fans out to every voice, and voice → global
+   * sums every voice (each gated by its activity).
+   */
   private addEdge(edge: CompiledEdge): boolean {
-    const source = this.nodes.get(edge.source.node)?.outputs[edge.source.port];
-    const target = this.nodes.get(edge.target.node)?.inputs[edge.target.port];
+    const source = this.nodes.get(edge.source.node);
+    const target = this.nodes.get(edge.target.node);
     if (!source || !target) return false;
+    const sourceVoice = source.node.domain === 'voice';
+    const targetVoice = target.node.domain === 'voice';
+    const count = Math.max(source.handles.length, target.handles.length);
+    const pairs = Array.from({ length: count }, (_, i) => ({
+      from: source.handles[sourceVoice ? i : 0]?.outputs[edge.source.port],
+      to: target.handles[targetVoice ? i : 0]?.inputs[edge.target.port],
+      activity: sourceVoice && !targetVoice ? this.voices.activity(i) : undefined,
+    }));
+    if (!pairs.length || pairs.some((p) => !p.from || !p.to)) return false;
 
-    const gain = new GainNode(this.ctx, { gain: this.fadeTime > 0 ? 0 : edge.amount });
-    if (this.fadeTime > 0) {
-      const now = this.ctx.currentTime;
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(edge.amount, now + this.fadeTime);
-    }
-    source.connect(gain);
-    if (isAudioParam(target)) gain.connect(target);
-    else gain.connect(target);
-    this.edges.set(edge.id, { edge, source, gain });
+    const now = this.ctx.currentTime;
+    const links = pairs.map(({ from, to, activity }): Link => {
+      const gain = new GainNode(this.ctx, { gain: this.fadeTime > 0 ? 0 : edge.amount });
+      if (this.fadeTime > 0) {
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(edge.amount, now + this.fadeTime);
+      }
+      let gate: Link['gate'];
+      if (activity) {
+        gate = { node: new GainNode(this.ctx, { gain: 0 }), activity };
+        activity.connect(gate.node.gain);
+        from!.connect(gate.node).connect(gain);
+      } else {
+        from!.connect(gain);
+      }
+      // `connect` is overloaded for AudioNode and AudioParam targets.
+      gain.connect(to as AudioNode);
+      return { source: from!, gain, ...(gate ? { gate } : {}) };
+    });
+    this.edges.set(edge.id, { edge, links });
     return true;
   }
 
@@ -170,31 +254,38 @@ export class AudioGraphRuntime {
     const live = this.edges.get(id);
     if (!live) return;
     this.edges.delete(id);
-    const disconnect = () => {
-      live.source.disconnect(live.gain);
-      live.gain.disconnect();
-    };
-    if (this.fadeTime > 0) fadeOutParam(live.gain.gain, this.ctx, this.fadeTime);
-    this.afterFade(disconnect);
+    if (this.fadeTime > 0) {
+      for (const link of live.links) fadeOutParam(link.gain.gain, this.ctx, this.fadeTime);
+    }
+    this.afterFade(() => {
+      for (const { source, gain, gate } of live.links) {
+        source.disconnect(gate?.node ?? gain);
+        if (gate) {
+          gate.activity.disconnect(gate.node.gain);
+          gate.node.disconnect();
+        }
+        gain.disconnect();
+      }
+    });
   }
 
   private setEdgeAmount(id: string, amount: number): void {
     const live = this.edges.get(id);
     if (!live) return;
     live.edge = { ...live.edge, amount };
-    smoothParam(live.gain.gain, amount, this.ctx);
+    for (const link of live.links) smoothParam(link.gain.gain, amount, this.ctx);
   }
 
   /** Tells nodes which of their inputs are connected (e.g. to drop a default pitch source). */
   private notifyInputs(nodeIds: Iterable<string>): void {
     for (const id of nodeIds) {
-      const handle = this.nodes.get(id);
-      if (!handle?.onInputsChanged) continue;
+      const live = this.nodes.get(id);
+      if (!live?.handles[0]?.onInputsChanged) continue;
       const connected = new Set<string>();
       for (const { edge } of this.edges.values()) {
         if (edge.target.node === id) connected.add(edge.target.port);
       }
-      handle.onInputsChanged(connected);
+      for (const handle of live.handles) handle.onInputsChanged?.(connected);
     }
   }
 

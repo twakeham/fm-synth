@@ -4,6 +4,7 @@ import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import { levelOf, peakFrequency, type Level } from './analysis';
 import type { PatchOp } from './diff';
 import { AudioGraphRuntime } from './runtime';
+import type { VoiceStats } from './voicePool';
 import { loadWorklets } from './worklets';
 
 export type AudioStatus = 'off' | 'running' | 'suspended' | 'unsupported' | 'error';
@@ -12,9 +13,12 @@ export interface EngineState {
   status: AudioStatus;
   sampleRate: number | null;
   error: string | null;
+  voices: VoiceStats;
 }
 
 export const ANALYSER_FFT_SIZE = 8192;
+/** How often released voices are checked for silence so they can be reused. */
+const VOICE_COLLECT_MS = 25;
 
 export interface AudioEngineOptions {
   registry?: NodeRegistry;
@@ -37,6 +41,8 @@ export interface EngineSnapshot {
 
 const isSupported = () => typeof AudioContext !== 'undefined';
 
+export const NO_VOICES: VoiceStats = { active: 0, total: 0 };
+
 const nextFrame = (callback: () => void) => {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => callback());
   else setTimeout(callback, 0);
@@ -50,6 +56,7 @@ const nextFrame = (callback: () => void) => {
 export class AudioEngine {
   private context: AudioContext | null = null;
   private ready: Promise<void> | null = null;
+  private voiceTimer: ReturnType<typeof setInterval> | null = null;
   private runtime: AudioGraphRuntime | null = null;
   private analyser: AnalyserNode | null = null;
   private graph: Graph | null = null;
@@ -66,7 +73,12 @@ export class AudioEngine {
     this.createContext =
       options.createContext ?? (() => new AudioContext({ latencyHint: 'interactive' }));
     this.schedule = options.schedule ?? nextFrame;
-    this.state = { status: isSupported() ? 'off' : 'unsupported', sampleRate: null, error: null };
+    this.state = {
+      status: isSupported() ? 'off' : 'unsupported',
+      sampleRate: null,
+      error: null,
+      voices: NO_VOICES,
+    };
   }
 
   getState(): EngineState {
@@ -153,12 +165,19 @@ export class AudioEngine {
   }
 
   async dispose(): Promise<void> {
+    if (this.voiceTimer) clearInterval(this.voiceTimer);
+    this.voiceTimer = null;
     this.runtime?.clear();
     await this.context?.close();
     this.context = null;
+    this.ready = null;
     this.runtime = null;
     this.analyser = null;
-    this.setState({ status: isSupported() ? 'off' : 'unsupported', sampleRate: null });
+    this.setState({
+      status: isSupported() ? 'off' : 'unsupported',
+      sampleRate: null,
+      voices: NO_VOICES,
+    });
   }
 
   private async createGraph(): Promise<void> {
@@ -173,7 +192,11 @@ export class AudioEngine {
     masterBus.connect(analyser).connect(ctx.destination);
     ctx.addEventListener('statechange', () => this.updateStatus());
     this.analyser = analyser;
-    this.runtime = new AudioGraphRuntime(ctx, masterBus, { registry: this.registry });
+    this.runtime = new AudioGraphRuntime(ctx, masterBus, {
+      registry: this.registry,
+      onVoicesChange: (voices) => this.setState({ voices }),
+    });
+    this.voiceTimer = setInterval(() => this.runtime?.collectIdleVoices(), VOICE_COLLECT_MS);
     this.sync();
   }
 

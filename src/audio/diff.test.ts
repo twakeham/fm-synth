@@ -11,10 +11,12 @@ const node = (
   id: string,
   params: CompiledNode['params'] = { a: 1 },
   type = 'osc',
+  domain: CompiledNode['domain'] = 'global',
 ): CompiledNode => ({
   id,
   type,
   params,
+  domain,
 });
 const edge = (id: string, from: string, to: string, amount = 1, port = 'in'): CompiledEdge => ({
   id,
@@ -22,9 +24,14 @@ const edge = (id: string, from: string, to: string, amount = 1, port = 'in'): Co
   target: { node: to, port },
   amount,
 });
-const graph = (nodes: CompiledNode[], edges: CompiledEdge[] = []): CompiledGraph => ({
+const graph = (
+  nodes: CompiledNode[],
+  edges: CompiledEdge[] = [],
+  voiceCount = 0,
+): CompiledGraph => ({
   nodes: new Map(nodes.map((n) => [n.id, n])),
   edges: new Map(edges.map((e) => [e.id, e])),
+  voiceCount,
 });
 
 const kinds = (prev: CompiledGraph, next: CompiledGraph) => diffGraphs(prev, next).map((o) => o.op);
@@ -89,5 +96,21 @@ describe('diffGraphs', () => {
     const prev = graph([node('a'), node('b')], [edge('ab', 'a', 'b')]);
     const next = graph([node('a', { a: 1 }, 'noise'), node('b')], [edge('ab', 'a', 'b')]);
     expect(kinds(prev, next)).toEqual(['removeEdge', 'removeNode', 'addNode', 'addEdge']);
+  });
+
+  it('recreates a node whose domain changed, along with its edges', () => {
+    const prev = graph([node('a'), node('b')], [edge('ab', 'a', 'b')], 4);
+    const next = graph([node('a', { a: 1 }, 'osc', 'voice'), node('b')], [edge('ab', 'a', 'b')], 4);
+    expect(kinds(prev, next)).toEqual(['removeEdge', 'removeNode', 'addNode', 'addEdge']);
+  });
+
+  it('recreates only voice nodes when the voice count changes', () => {
+    const nodes = [node('v', { a: 1 }, 'osc', 'voice'), node('g')];
+    const ops = diffGraphs(
+      graph(nodes, [edge('vg', 'v', 'g')], 8),
+      graph(nodes, [edge('vg', 'v', 'g')], 4),
+    );
+    expect(ops.map((o) => o.op)).toEqual(['removeEdge', 'removeNode', 'addNode', 'addEdge']);
+    expect(ops.find((o) => o.op === 'addNode')).toMatchObject({ node: { id: 'v' } });
   });
 });

@@ -30,6 +30,7 @@ declare global {
       noteOn: (note: number, velocity?: number) => void;
       noteOff: (note: number) => void;
       getActiveNotes: () => number[];
+      getVoices: () => { active: number; total: number };
     };
   }
 }

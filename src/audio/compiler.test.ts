@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Graph } from '@/model/types';
+import type { Graph, GraphEdge, GraphNode } from '@/model/types';
 import { nodeRegistry } from '@/nodes/registry';
 import { compileGraph } from './compiler';
 
@@ -32,6 +32,7 @@ describe('compileGraph', () => {
       id: 'op',
       type: 'operator',
       params: expect.objectContaining({ ratio: 2, level: 1 }),
+      domain: 'global',
     });
     expect(op).not.toHaveProperty('position');
   });
@@ -58,5 +59,85 @@ describe('compileGraph', () => {
       { id: 'x', source: { node: 'op', port: 'out' }, target: { node: 'op', port: 'pitch' } },
     ];
     expect(compileGraph(g).edges.size).toBe(0);
+  });
+});
+
+describe('compileGraph: voice domains', () => {
+  const at = { x: 0, y: 0 };
+  const n = (type: string, id: string, extra: Partial<GraphNode> = {}): GraphNode => ({
+    ...nodeRegistry.createNode(type, at, id),
+    ...extra,
+  });
+  const e = (from: string, to: string): GraphEdge => {
+    const [sn, sp] = from.split('.') as [string, string];
+    const [tn, tp] = to.split('.') as [string, string];
+    return { id: `${from}>${to}`, source: { node: sn, port: sp }, target: { node: tn, port: tp } };
+  };
+  const domains = (g: Graph) =>
+    Object.fromEntries([...compileGraph(g).nodes.values()].map((c) => [c.id, c.domain]));
+
+  it('has no voices without a Keyboard: everything is global', () => {
+    const g: Graph = {
+      nodes: [n('operator', 'op'), n('output', 'out')],
+      edges: [e('op.out', 'out.in')],
+    };
+    expect(domains(g)).toEqual({ op: 'global', out: 'global' });
+    expect(compileGraph(g).voiceCount).toBe(0);
+  });
+
+  it('makes everything downstream of the Keyboard per-voice, up to global nodes', () => {
+    const g: Graph = {
+      nodes: [
+        n('keyboard', 'kb'),
+        n('envelope', 'env'),
+        n('operator', 'op'),
+        n('gain', 'vca'),
+        n('scope', 'sc'),
+        n('gain', 'post'),
+        n('output', 'out'),
+        n('operator', 'drone'),
+      ],
+      edges: [
+        e('kb.pitch', 'op.pitch'),
+        e('kb.gate', 'env.gate'),
+        e('op.out', 'vca.in'),
+        e('env.out', 'vca.gain'),
+        e('vca.out', 'sc.in1'),
+        e('sc.out1', 'post.in'),
+        e('post.out', 'out.in'),
+        e('drone.out', 'vca.in'),
+      ],
+    };
+    expect(domains(g)).toEqual({
+      kb: 'voice',
+      env: 'voice',
+      op: 'voice',
+      vca: 'voice',
+      sc: 'global',
+      post: 'global',
+      out: 'global',
+      drone: 'global',
+    });
+    expect(compileGraph(g).voiceCount).toBe(8);
+  });
+
+  it('takes the voice count from the Keyboard', () => {
+    const g: Graph = {
+      nodes: [n('keyboard', 'kb', { params: { voices: 3 } }), n('operator', 'op')],
+      edges: [e('kb.pitch', 'op.pitch')],
+    };
+    expect(compileGraph(g).voiceCount).toBe(3);
+  });
+
+  it('honours explicit domains on nodes', () => {
+    const g: Graph = {
+      nodes: [
+        n('keyboard', 'kb'),
+        n('operator', 'shared', { domain: 'global' }),
+        n('operator', 'pinned', { domain: 'voice' }),
+      ],
+      edges: [e('kb.pitch', 'shared.pitch')],
+    };
+    expect(domains(g)).toEqual({ kb: 'voice', shared: 'global', pinned: 'voice' });
   });
 });

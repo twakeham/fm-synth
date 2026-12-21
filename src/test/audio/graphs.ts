@@ -55,13 +55,23 @@ export const noteOff = (note: number): NoteEvent => ({ kind: 'noteOff', note, so
 
 /**
  * Renders `graph` for `stepSeconds` per step; before each step's audio, the
- * step's note events are dispatched (via OfflineAudioContext.suspend). Returns
- * each step's samples, minus the first `skipSeconds` (limiter settling).
+ * step's note events are dispatched (via OfflineAudioContext.suspend) and
+ * idle voices are collected. `onStep` runs at each step boundary after the
+ * events. Returns each step's samples, minus the first `skipSeconds`
+ * (limiter settling).
  */
 export async function renderNoteSteps(
   graph: Graph,
   steps: NoteEvent[][],
-  { stepSeconds = 0.2, skipSeconds = 0.02 } = {},
+  {
+    stepSeconds = 0.2,
+    skipSeconds = 0.02,
+    onStep,
+  }: {
+    stepSeconds?: number;
+    skipSeconds?: number;
+    onStep?: (runtime: AudioGraphRuntime, step: number) => void;
+  } = {},
 ): Promise<Float32Array[]> {
   const SR = TEST_SAMPLE_RATE;
   const ctx = new OfflineAudioContext({
@@ -73,9 +83,12 @@ export async function renderNoteSteps(
   const runtime = new AudioGraphRuntime(ctx, ctx.destination, { fadeTime: 0 });
   runtime.update(graph);
   steps[0]!.forEach((e) => runtime.dispatchNote(e));
+  onStep?.(runtime, 0);
   steps.slice(1).forEach((events, i) => {
     void ctx.suspend((i + 1) * stepSeconds).then(() => {
+      runtime.collectIdleVoices();
       events.forEach((e) => runtime.dispatchNote(e));
+      onStep?.(runtime, i + 1);
       return ctx.resume();
     });
   });

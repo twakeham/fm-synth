@@ -5,6 +5,7 @@ import {
   type EngineStats,
 } from '@/audio/engine';
 import type { Level } from '@/audio/analysis';
+import type { VoiceStats } from '@/audio/voicePool';
 import { noteBus } from '@/input/noteBus';
 import type { Graph } from '@/model/types';
 import { getActivePatchStore } from '@/state/patchStores';
@@ -29,6 +30,8 @@ export interface FmTestApi {
   noteOn: (note: number, velocity?: number) => void;
   noteOff: (note: number) => void;
   getActiveNotes: () => number[];
+  /** Active (sounding) and total voices; total is 0 when the patch has no Keyboard. */
+  getVoices: () => VoiceStats;
 }
 
 declare global {
@@ -57,5 +60,6 @@ export function installTestHooks(): void {
     noteOn: (note, velocity = 0.8) => noteBus.noteOn(note, velocity, 'test'),
     noteOff: (note) => noteBus.noteOff(note, 'test'),
     getActiveNotes: () => [...noteBus.getActiveNotes()].sort((a, b) => a - b),
+    getVoices: () => audioEngine.getState().voices,
   };
 }

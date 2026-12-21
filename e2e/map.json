@@ -9,7 +9,8 @@
     "e2e/shell.spec.ts",
     "e2e/editor.spec.ts",
     "e2e/audio.spec.ts",
-    "e2e/scope-panel.spec.ts"
+    "e2e/scope-panel.spec.ts",
+    "e2e/keyboard.spec.ts"
   ],
   "src/ui/commands/": ["e2e/shell.spec.ts"],
   "src/commands/": ["e2e/shell.spec.ts", "e2e/editor.spec.ts"],

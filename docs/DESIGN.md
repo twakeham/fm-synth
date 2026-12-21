@@ -209,10 +209,11 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 1. **Flatten** — expand Group nodes recursively into a flat graph, rewriting Inlet/Outlet edges and namespacing node IDs (`group1/op2`). Drop Comment nodes.
 2. **Validate** — check port types, reject illegal cycles, and check there's exactly one Output node.
 3. **Resolve domains** — work out whether each node is _voice_ or _global_:
-   - Nodes reachable from the Keyboard/MIDI In node are `voice`.
-   - A node whose inputs all come from global nodes, or that is pinned `global`, is `global`.
+   - The voice source (the Keyboard/MIDI In node) is `voice`, and so is every node downstream of it, except nodes that are global.
+   - Global means pinned `global` on the node, or a `global` default domain (Output, Scope, LFO, Delay, Reverb). `defaultDomain: 'voice'` elsewhere is descriptive only: a node with no voice source upstream is global, so a drone isn't built once per voice.
    - Domain is set explicitly when `domain` ≠ `auto`.
-   - At a **voice → global** edge, the outputs of all voice instances are summed into a per-edge summing GainNode (the voice-mix boundary).
+   - The voice count is the Keyboard's **Voices** param (1–16, default 8; 1 = mono legato).
+   - At a **voice → global** edge, every voice's output is summed into the global input. Each voice passes through an activity gate (0/1), so free voices are silent.
    - At a **global → voice** edge, one global signal fans out to every voice instance (e.g. a shared LFO).
 4. **Diff** — compare the new flattened graph with the previously built one by node ID and edge ID. The result is a set of ops: `addNode`, `removeNode`, `setParam`, `connect`, `disconnect`, `changeDomain`.
 5. **Patch** — apply the ops to the live Web Audio graph. Global nodes are built once. Voice nodes are built × N voices.
@@ -237,9 +238,13 @@ type NoteEvent =
 ```
 
 - **NoteBus:** an event emitter. On-screen keyboard, Web MIDI and the future Sequencer publish to it. Events carry an optional `time` (AudioContext time), so the sequencer can schedule notes with look-ahead.
-- **VoiceAllocator:** a fixed pool of N voices. It picks a free voice first. When none are free, it steals the oldest _released_ voice, then the oldest held voice. On steal it does a fast 5 ms fade, then retriggers.
+- **VoiceAllocator:** a fixed pool of N voices.
+  - It picks a free voice first (least recently used). When none are free, it steals the oldest _released_ voice, then the oldest held voice. A note that is still sounding retriggers its own voice.
+  - On steal or retrigger, the voice's gate drops for 5 ms, then the new note starts. Envelopes re-attack from their current level, so there's no click.
+  - With 1 voice, every note plays on voice 0 and the Keyboard does legato and last-note priority.
 - On noteOn, a voice's pitch `ConstantSourceNode.offset` is set to `440·2^((n−69)/12)`, gate is set to 1 and velocity is set. On noteOff, gate is set to 0.
-- A voice counts as "free" after its gate is off and its envelope output has stayed below −80 dB for 50 ms. The ADSR worklet reports this via `port.postMessage`.
+- **Activity:** a voice is active from note-on until it is freed. Its activity gate opens at note-on, and fades out over ~5 ms when the voice is freed.
+- **Freeing:** a released voice is freed once every envelope in it reports idle (output below −80 dB) and at least 50 ms have passed since release. A voice with no envelope is freed at release. The ADSR worklet reports idle via `port.postMessage`, and the engine checks every 25 ms.
 
 ### 6.4 AudioContext lifecycle
 
@@ -259,7 +264,7 @@ In test mode (`?test` in the URL, or `import.meta.env.MODE === 'test'`), the app
 - `getSpectrum()`
 - `getEngineStats()` returns sync and op counters, plus the op kinds of the last sync that changed something.
 - `getEngineSnapshot()` returns the node and edge ids live in the audio graph.
-- _(Phase 4)_ `getVoiceCount()`, `noteOn(n, v)` / `noteOff(n)`
+- `getVoices()` returns `{ active, total }`; total is 0 without a Keyboard. `noteOn(n, v)` / `noteOff(n)` play notes.
 
 e2e tests use these to check behaviour instead of pixels. Playwright runs Chromium with `--mute-audio`: audio is still rendered and analysed, but nothing plays out loud.
 

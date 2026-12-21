@@ -12,15 +12,22 @@ import {
   wire,
 } from '@/test/audio/graphs';
 
+/** Keyboard pitch → Operator → Output. Mono (1 voice) unless overridden. */
 const pitchedTone = (keyboardParams = {}): Graph => ({
-  nodes: [testNode('keyboard', 'kb', keyboardParams), testNode('operator', 'op'), unityOutput()],
+  nodes: [
+    testNode('keyboard', 'kb', { voices: 1, ...keyboardParams }),
+    testNode('operator', 'op'),
+    unityOutput(),
+  ],
   edges: [wire('kb.pitch', 'op.pitch'), wire('op.out', 'out.in')],
 });
 
+// These cover the Keyboard's own signals, mostly in mono mode (legato, last-note
+// priority); polyphony is covered in src/audio/polyphony.dsp.test.ts.
 describe('Keyboard / MIDI In audio', () => {
-  it('drives operator pitch in ratio mode, starting at A4', async () => {
+  it('is silent until a note is played, then drives operator pitch', async () => {
     const [idle, c4] = await renderSteps(pitchedTone(), [[], [on(60)]]);
-    expect(estimateFrequency(idle!, SR)).toBeCloseTo(440, 0);
+    expect(peak(idle!)).toBe(0);
     expect(estimateFrequency(c4!, SR)).toBeCloseTo(261.63, 0);
   });
 
@@ -69,9 +76,10 @@ describe('Keyboard / MIDI In audio', () => {
 
   describe('Trig output', () => {
     // Gates can't feed audio inputs directly; measure it as a VCA control on a constant.
+    // Mono, so legato notes share one voice and the gate stays high between them.
     const trigGraph: Graph = {
       nodes: [
-        testNode('keyboard', 'kb'),
+        testNode('keyboard', 'kb', { voices: 1 }),
         testNode('constant', 'one', { value: 1 }),
         testNode('gain', 'vca', { gain: 0 }),
         unityOutput(),

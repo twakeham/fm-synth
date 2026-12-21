@@ -30,6 +30,12 @@ export interface NodeDefinition {
   /** Extra search terms for the palette and command palette. */
   keywords?: readonly string[];
   defaultDomain: Domain;
+  /**
+   * Note-driven node that defines the voice domain (the Keyboard): it is
+   * instantiated once per voice, and everything downstream of it is per-voice
+   * unless pinned global.
+   */
+  voiceSource?: boolean;
   /** Signal inputs. Parameter modulation inputs are derived from `params`. */
   inputs: readonly PortSpec[];
   outputs: readonly PortSpec[];

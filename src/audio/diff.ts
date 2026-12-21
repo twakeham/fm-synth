@@ -15,8 +15,8 @@ const sameRef = (a: CompiledEdge['source'], b: CompiledEdge['source']) =>
 /**
  * Minimal ordered operations turning the live audio graph `prev` into `next`.
  * Order matters: edges are removed before their nodes, and nodes exist before
- * edges connect to them. A node whose type changed is recreated, and so are
- * the edges attached to it.
+ * edges connect to them. A node is recreated, along with its edges, when its
+ * type or domain changes, or when it is per-voice and the voice count changes.
  */
 export function diffGraphs(prev: CompiledGraph, next: CompiledGraph): PatchOp[] {
   const removeEdges: PatchOp[] = [];
@@ -26,10 +26,17 @@ export function diffGraphs(prev: CompiledGraph, next: CompiledGraph): PatchOp[] 
   const addEdges: PatchOp[] = [];
   const setAmounts: PatchOp[] = [];
 
+  const instances = (graph: CompiledGraph, node: CompiledNode) =>
+    node.domain === 'voice' ? graph.voiceCount : 1;
   const recreated = new Set<string>();
   for (const [id, before] of prev.nodes) {
     const after = next.nodes.get(id);
-    if (!after || after.type !== before.type) {
+    const rebuild =
+      after &&
+      (after.type !== before.type ||
+        after.domain !== before.domain ||
+        instances(next, after) !== instances(prev, before));
+    if (!after || rebuild) {
       removeNodes.push({ op: 'removeNode', id });
       if (after) recreated.add(id);
     }

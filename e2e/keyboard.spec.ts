@@ -6,6 +6,7 @@ import {
   expectPeakNear,
   expectSilent,
   getLevel,
+  spectrumDbAt,
 } from './helpers/audio';
 import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
 import { runCommand } from './helpers/shell';
@@ -47,6 +48,20 @@ async function pressKey(page: Page, note: number, heightFraction = 0.8) {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height * heightFraction);
   await page.mouse.down();
 }
+
+/** Sets the Keyboard node's Voices knob (1–16) with the keyboard. */
+async function setVoices(page: Page, voices: number) {
+  const knob = page.getByRole('slider', { name: 'Keyboard / MIDI In Voices' });
+  await knob.focus();
+  await page.keyboard.press('Home');
+  for (let i = 1; i < voices; i++) await page.keyboard.press('ArrowUp');
+  await expect(knob).toHaveAttribute('aria-valuenow', String(voices));
+}
+
+const notesOn = (page: Page, notes: number[]) =>
+  page.evaluate((ns) => ns.forEach((n) => window.__fmTest!.noteOn(n)), notes);
+const notesOff = (page: Page, notes: number[]) =>
+  page.evaluate((ns) => ns.forEach((n) => window.__fmTest!.noteOff(n)), notes);
 
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
@@ -125,6 +140,8 @@ test('an ADSR envelope holds the note at its sustain level and releases it', asy
 
 test('Keyboard Trig into ADSR Retrig re-attacks legato notes', async ({ page }) => {
   await buildPlayablePatch(page, 'envelope');
+  // Mono: legato notes share one voice and envelope (in poly every note gets a fresh voice).
+  await setVoices(page, 1);
   const env = await nodeId(page, 'envelope');
   // Deselect first: the selected envelope's wires are raised above the Keyboard's sockets.
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
@@ -148,6 +165,47 @@ test('Keyboard Trig into ADSR Retrig re-attacks legato notes', async ({ page }) 
     window.__fmTest!.noteOff(64);
     window.__fmTest!.noteOff(60);
   });
+});
+
+test('plays chords with a voice per note, shown in the status bar', async ({ page }) => {
+  await buildPlayablePatch(page);
+  const voices = page.getByTestId('status-voices');
+  await expect(voices).toHaveText('Voices 0/8');
+
+  await notesOn(page, [60, 64, 67]);
+  await expect(voices).toHaveText('Voices 3/8');
+  for (const hz of [261.63, 329.63, 392]) {
+    await expect.poll(() => spectrumDbAt(page, hz)).toBeGreaterThan(-40);
+  }
+
+  await notesOff(page, [60, 64, 67]);
+  await expect(voices).toHaveText('Voices 0/8');
+  await expectSilent(page);
+});
+
+test('the Voices knob limits polyphony; extra notes steal the oldest', async ({ page }) => {
+  await buildPlayablePatch(page);
+  await setVoices(page, 2);
+  await expect(page.getByTestId('status-voices')).toHaveText('Voices 0/2');
+
+  await notesOn(page, [60, 64, 67]);
+  await expect(page.getByTestId('status-voices')).toHaveText('Voices 2/2');
+  await expect.poll(() => spectrumDbAt(page, 392)).toBeGreaterThan(-40);
+  const e4 = await spectrumDbAt(page, 329.63);
+  expect(e4).toBeGreaterThan(-40);
+  // C4 was stolen by G4.
+  await expect.poll(() => spectrumDbAt(page, 261.63)).toBeLessThan(e4 - 30);
+  await notesOff(page, [60, 64, 67]);
+});
+
+test('voices with an envelope stay active through the release, then free up', async ({ page }) => {
+  await buildPlayablePatch(page, 'envelope');
+  await notesOn(page, [60, 64]);
+  await expect(page.getByTestId('status-voices')).toHaveText('Voices 2/8');
+  await notesOff(page, [60, 64]);
+  // Default release 0.5 s: still ringing just after note-off, free once silent.
+  expect((await page.evaluate(() => window.__fmTest!.getVoices())).active).toBe(2);
+  await expect(page.getByTestId('status-voices')).toHaveText('Voices 0/8');
 });
 
 test('a gate can be watched on a scope', async ({ page }) => {
