@@ -1,6 +1,13 @@
 import { createId } from '@/model/ids';
-import { defaultParamValues, isModulatable } from '@/model/params';
-import type { GraphNode, NodePorts, PortResolver, PortSpec, XY } from '@/model/types';
+import { defaultParamValues, isModulatable, modulationAmountSpec } from '@/model/params';
+import type {
+  GraphNode,
+  NodePorts,
+  NumberParamSpec,
+  PortResolver,
+  PortSpec,
+  XY,
+} from '@/model/types';
 import { commentNode } from './comment';
 import { constantNode } from './constant';
 import { delayNode } from './delay';
@@ -65,6 +72,15 @@ export class NodeRegistry {
   }
 
   resolvePorts: PortResolver = (node) => this.getPorts(node.type);
+
+  /** Depth spec for edges into `portId` of a `type` node, if that port modulates a parameter. */
+  getAmountSpec(type: string, portId: string): NumberParamSpec | undefined {
+    const port = this.getPorts(type)?.inputs.find((p) => p.id === portId);
+    const target = port?.param
+      ? this.get(type)?.params.find((p) => p.id === port.param)
+      : undefined;
+    return target?.kind === 'number' ? modulationAmountSpec(target) : undefined;
+  }
 
   /** Creates a graph node with default params and data. */
   createNode(type: string, position: XY, id = createId(type)): GraphNode {

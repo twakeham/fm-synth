@@ -92,6 +92,17 @@ describe('node registry', () => {
     expect(ports.inputs.find((p) => p.id === 'waveform')).toBeUndefined();
   });
 
+  it('gives depth specs only for parameter modulation inputs', () => {
+    expect(nodeRegistry.getAmountSpec('operator', 'level')).toMatchObject({
+      min: -1,
+      max: 1,
+      curve: 'cubic',
+    });
+    expect(nodeRegistry.getAmountSpec('operator', 'frequency')?.unit).toBe('Hz');
+    expect(nodeRegistry.getAmountSpec('operator', 'fm')).toBeUndefined();
+    expect(nodeRegistry.getAmountSpec('nope', 'level')).toBeUndefined();
+  });
+
   it('marks feedback-capable inputs on the delay and singletons on I/O nodes', () => {
     expect(nodeRegistry.getPorts('delay')!.inputs.find((p) => p.id === 'in')?.feedback).toBe(true);
     expect(nodeRegistry.get('output')?.singleton).toBe(true);

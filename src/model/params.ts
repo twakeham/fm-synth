@@ -37,16 +37,43 @@ export function toNormalized(spec: NumberParamSpec, value: number): number {
   if (spec.curve === 'exponential') {
     return Math.log(v / spec.min) / Math.log(spec.max / spec.min);
   }
+  if (spec.curve === 'cubic') {
+    const half = (spec.max - spec.min) / 2;
+    const s = half === 0 ? 0 : Math.cbrt((v - (spec.min + half)) / half);
+    return (s + 1) / 2;
+  }
   return spec.max === spec.min ? 0 : (v - spec.min) / (spec.max - spec.min);
 }
 
 export function fromNormalized(spec: NumberParamSpec, t: number): number {
   const n = Math.min(1, Math.max(0, t));
-  const raw =
-    spec.curve === 'exponential'
-      ? spec.min * Math.pow(spec.max / spec.min, n)
-      : spec.min + n * (spec.max - spec.min);
+  let raw: number;
+  if (spec.curve === 'exponential') raw = spec.min * Math.pow(spec.max / spec.min, n);
+  else if (spec.curve === 'cubic') {
+    const half = (spec.max - spec.min) / 2;
+    raw = spec.min + half + half * Math.pow(2 * n - 1, 3);
+  } else raw = spec.min + n * (spec.max - spec.min);
   return clampNumber(spec, raw);
+}
+
+/**
+ * Knob spec for the modulation depth of an edge into `target`: a raw gain
+ * spanning ± the parameter's full range (in its unit), with a cubic curve so
+ * small depths stay easy to dial in. Negative depths invert the modulation.
+ */
+export function modulationAmountSpec(target: NumberParamSpec): NumberParamSpec {
+  const span = target.max - target.min;
+  const spec: NumberParamSpec = {
+    kind: 'number',
+    id: `${target.id}:amount`,
+    label: `${target.label} depth`,
+    min: -span,
+    max: span,
+    default: Math.min(1, span),
+    curve: 'cubic',
+  };
+  if (target.unit) spec.unit = target.unit;
+  return spec;
 }
 
 function autoDecimals(value: number): number {

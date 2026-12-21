@@ -72,3 +72,34 @@ test('Constant offsets an operator frequency', async ({ page }) => {
   await wire(page, constant, 'out', op, 'frequency');
   await expectPeakNear(page, 440 + offset, 4);
 });
+
+test("a modulation wire's depth knob scales the modulation", async ({ page }) => {
+  // Carrier Level 0: its output is the modulator ? depth (ring modulation).
+  const modulator = await addNode(page, 'operator');
+  const carrier = await addNode(page, 'operator');
+  await wire(page, modulator, 'out', carrier, 'level');
+  await wire(page, carrier, 'out', await nodeId(page, 'output'), 'in');
+  await nodeEl(page, carrier).getByRole('slider', { name: 'Operator Level' }).focus();
+  await page.keyboard.press('Home');
+  await expectAudible(page, -12);
+
+  const [edge] = (await getGraph(page)).edges;
+  const depth = page
+    .getByTestId(`edge-amount-${edge!.id}`)
+    .getByRole('slider', { name: 'Level depth' });
+  await expect(depth).toHaveAttribute('aria-valuenow', '1');
+  await depth.focus();
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('PageDown');
+  const amount = (await getGraph(page)).edges[0]!.amount!;
+  expect(amount).toBeCloseTo(0.216, 3);
+  await expect(depth).toHaveAttribute('aria-valuetext', '0.22');
+
+  // Peak output ? volume (0.8) ? depth.
+  await expect
+    .poll(async () => (await page.evaluate(() => window.__fmTest!.getLevel()))?.peakDb ?? -Infinity)
+    .toBeLessThan(20 * Math.log10(0.8 * amount) + 1);
+  expect((await page.evaluate(() => window.__fmTest!.getEngineStats())).lastOps).toEqual([
+    'setEdgeAmount',
+  ]);
+});

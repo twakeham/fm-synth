@@ -69,8 +69,9 @@ describe('flowAdapter', () => {
     });
     expect(edges[1]).toMatchObject({
       selected: true,
-      data: { portType: 'control', modulation: true },
+      data: { portType: 'control', modulation: true, amountSpec: { min: -1, max: 1 } },
     });
+    expect(edges[0]?.data).not.toHaveProperty('amountSpec');
   });
 
   it('reuses cached flow nodes while the graph node and view state are unchanged', () => {

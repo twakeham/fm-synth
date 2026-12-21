@@ -137,7 +137,9 @@ Also:
 
 - Inputs accept multiple connections, which are summed. Outputs can fan out.
 - Cycles are allowed only through feedback-capable inputs (Operator `feedback`, Delay). All other cycles are rejected at connect time.
-- **Every numeric parameter has a modulation input socket** (type `control`), unless its spec sets `modulatable: false` (e.g. reverb size, which regenerates the impulse response). The socket's port id is the param id, so input ids and param ids share one namespace per node. The edge carries an `amount` (default 1) that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
+- **Every numeric parameter has a modulation input socket** (type `control`), unless its spec sets `modulatable: false` (e.g. reverb size, which regenerates the impulse response). The socket's port id is the param id, so input ids and param ids share one namespace per node. The edge carries an `amount` (default `min(1, span)`) that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
+  - Modulation is added to the knob value. For example, Level 1.0 plus a full-depth ±1 modulator swings the level from 0 to 2.
+  - The depth knob on the wire spans ± the target's full range, in the target's unit, on a symmetric cubic curve. Negative values invert the modulation.
 
 ### 4.2 Node registry
 

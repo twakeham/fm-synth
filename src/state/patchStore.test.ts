@@ -49,6 +49,34 @@ describe('patchStore', () => {
     expect(graph().edges[1]?.amount).toBe(1);
   });
 
+  it('sets modulation depth, clamped to the target range, and ignores audio edges', () => {
+    const op = add('operator');
+    const env = add('envelope');
+    const output = graph().nodes[0]!.id;
+    state().connect({ source: { node: env, port: 'out' }, target: { node: op, port: 'level' } });
+    state().connect({ source: { node: op, port: 'out' }, target: { node: output, port: 'in' } });
+    const [mod, audio] = graph().edges;
+
+    state().setEdgeAmount(mod!.id, 0.25);
+    expect(findEdge(graph(), mod!.id)?.amount).toBe(0.25);
+    state().setEdgeAmount(mod!.id, -5);
+    expect(findEdge(graph(), mod!.id)?.amount).toBe(-1);
+
+    const before = graph();
+    state().setEdgeAmount(audio!.id, 0.5);
+    expect(graph()).toBe(before);
+  });
+
+  it('defaults new modulation edges to a depth within the target range', () => {
+    const delay = add('delay');
+    const lfo = add('lfo');
+    state().connect({
+      source: { node: lfo, port: 'out' },
+      target: { node: delay, port: 'feedback' },
+    });
+    expect(graph().edges[0]?.amount).toBe(0.95);
+  });
+
   it('leaves the graph untouched for invalid connections', () => {
     const kbd = add('keyboard');
     const before = graph();

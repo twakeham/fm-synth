@@ -6,6 +6,7 @@ import {
   formatParamValue,
   fromNormalized,
   isModulatable,
+  modulationAmountSpec,
   toNormalized,
 } from './params';
 import type { EnumParamSpec, NumberParamSpec } from './types';
@@ -90,5 +91,48 @@ describe('param helpers', () => {
     expect(isModulatable({ ...linear, modulatable: false })).toBe(false);
     expect(isModulatable(choice)).toBe(false);
     expect(defaultParamValues([linear, choice])).toEqual({ l: 0, e: 'a' });
+  });
+
+  it('maps a symmetric cubic curve with fine control near the centre', () => {
+    const cubic: NumberParamSpec = {
+      kind: 'number',
+      id: 'c',
+      label: 'C',
+      min: -8,
+      max: 8,
+      default: 0,
+      curve: 'cubic',
+    };
+    expect(fromNormalized(cubic, 0.5)).toBe(0);
+    expect(fromNormalized(cubic, 1)).toBe(8);
+    expect(fromNormalized(cubic, 0)).toBe(-8);
+    expect(fromNormalized(cubic, 0.75)).toBeCloseTo(1, 6); // (0.5)^3 ? 8
+    for (const v of [-8, -1, -0.01, 0, 0.5, 3]) {
+      expect(fromNormalized(cubic, toNormalized(cubic, v))).toBeCloseTo(v, 6);
+    }
+  });
+
+  it('derives a modulation depth spec spanning ? the target range in its unit', () => {
+    expect(modulationAmountSpec(exp)).toMatchObject({
+      min: -19980,
+      max: 19980,
+      default: 1,
+      unit: 'Hz',
+      curve: 'cubic',
+    });
+    const small: NumberParamSpec = {
+      kind: 'number',
+      id: 'f',
+      label: 'Feedback',
+      min: 0,
+      max: 0.5,
+      default: 0,
+    };
+    expect(modulationAmountSpec(small)).toMatchObject({
+      min: -0.5,
+      max: 0.5,
+      default: 0.5,
+      label: 'Feedback depth',
+    });
   });
 });

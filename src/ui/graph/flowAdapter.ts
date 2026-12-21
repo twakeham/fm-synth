@@ -1,6 +1,6 @@
 import type { Connection, Edge, Node } from '@xyflow/react';
 import { resolvePort, type ConnectionRequest } from '@/model/validation';
-import type { Graph, GraphEdge, GraphNode, PortType } from '@/model/types';
+import type { Graph, GraphEdge, GraphNode, NumberParamSpec, PortType } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 
 /*
@@ -12,7 +12,13 @@ import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 export type SynthNodeData = { node: GraphNode };
 export type SynthFlowNode = Node<SynthNodeData, 'synth' | 'comment'>;
 
-export type TypedEdgeData = { edge: GraphEdge; portType: PortType; modulation: boolean };
+export type TypedEdgeData = {
+  edge: GraphEdge;
+  portType: PortType;
+  modulation: boolean;
+  /** Depth knob spec, for edges into a parameter's modulation input. */
+  amountSpec?: NumberParamSpec;
+};
 export type TypedFlowEdge = Edge<TypedEdgeData, 'typed'>;
 
 export interface NodeViewState {
@@ -67,6 +73,8 @@ export function toFlowEdge(
 ): TypedFlowEdge {
   const sourcePort = resolvePort(graph, registry.resolvePorts, edge.source, 'output');
   const targetPort = resolvePort(graph, registry.resolvePorts, edge.target, 'input');
+  const targetType = graph.nodes.find((n) => n.id === edge.target.node)?.type;
+  const amountSpec = targetType ? registry.getAmountSpec(targetType, edge.target.port) : undefined;
   return {
     id: edge.id,
     type: 'typed',
@@ -79,6 +87,7 @@ export function toFlowEdge(
       edge,
       portType: sourcePort?.type ?? 'audio',
       modulation: targetPort?.param !== undefined,
+      ...(amountSpec ? { amountSpec } : {}),
     },
   };
 }

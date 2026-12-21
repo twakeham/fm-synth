@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import * as ops from '@/model/graph';
 import { createId } from '@/model/ids';
-import { coerceParamValue } from '@/model/params';
+import { clampNumber, coerceParamValue } from '@/model/params';
 import { createPatchDoc } from '@/model/patch';
 import type { Graph, ParamValue, PatchDoc, XY } from '@/model/types';
 import {
@@ -37,6 +37,8 @@ export interface PatchState {
   connect: (request: ConnectionRequest) => ConnectionCheck;
   validate: (request: ConnectionRequest) => ConnectionCheck;
   disconnect: (edgeIds: Iterable<string>) => void;
+  /** Sets a modulation edge's depth (clamped to its target's range); ignored for other edges. */
+  setEdgeAmount: (edgeId: string, amount: number) => void;
   setParam: (nodeId: string, paramId: string, value: ParamValue) => void;
   setNodeData: (nodeId: string, data: Record<string, unknown>) => void;
   setSelection: (selection: Selection) => void;
@@ -110,11 +112,13 @@ export function createPatchStore(
       connect: (request) => {
         const check = get().validate(request);
         if (check.ok) {
+          const target = ops.findNode(get().doc.graph, request.target.node);
+          const amountSpec = target && registry.getAmountSpec(target.type, request.target.port);
           const edge = {
             id: createId('edge'),
             source: { ...request.source },
             target: { ...request.target },
-            ...(check.targetPort.param ? { amount: 1 } : {}),
+            ...(amountSpec ? { amount: amountSpec.default } : {}),
           };
           updateGraph((g) => ops.addEdge(g, edge));
         }
@@ -124,6 +128,15 @@ export function createPatchStore(
       disconnect: (edgeIds) => {
         updateGraph((g) => ops.removeEdges(g, edgeIds));
         pruneSelection(get().doc.graph);
+      },
+
+      setEdgeAmount: (edgeId, amount) => {
+        const { graph } = get().doc;
+        const edge = ops.findEdge(graph, edgeId);
+        const target = edge && ops.findNode(graph, edge.target.node);
+        const spec = target && registry.getAmountSpec(target.type, edge.target.port);
+        if (!spec) return;
+        updateGraph((g) => ops.setEdgeAmount(g, edgeId, clampNumber(spec, amount)));
       },
 
       setParam: (nodeId, paramId, value) => {

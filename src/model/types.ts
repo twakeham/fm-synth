@@ -37,8 +37,8 @@ export interface NumberParamSpec extends ParamSpecBase {
   default: number;
   step?: number;
   unit?: string;
-  /** Knob mapping. `exponential` requires min > 0. */
-  curve?: 'linear' | 'exponential';
+  /** Knob mapping. `exponential` requires min > 0; `cubic` is symmetric, fine near the centre. */
+  curve?: 'linear' | 'exponential' | 'cubic';
   /** Exposes a control-rate modulation input. Defaults to true. */
   modulatable?: boolean;
   /** The modulation input may close a feedback loop. */

@@ -138,6 +138,12 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
   - 🔊 Gain scaling, VCA, silence at 0. Mixer sum at channel levels, plus level modulation. Constant DC, operator frequency offset, socket addition. DSP graph helpers live in `src/test/audio/graphs.ts`.
   - 🌐 Gain knob silences and restores the tone. Mixer spectrum shows both inputs, and lowering one level removes its peak. Constant shifts an operator's fixed frequency.
 - Next: the rest of the nodes as their phases need them. The larger inspector view of the scope arrives with the inspector in Phase 6.
+- **Modulation depth on wires ✅** (pulled forward from Phase 6):
+  - Each dashed (parameter-modulation) wire shows a depth knob pill at its midpoint.
+  - Depth is the edge's `amount`, a raw gain. The knob spans ± the target param's full range in its unit (`modulationAmountSpec`), on a symmetric `cubic` curve for fine control near zero. Negative depths invert the modulation.
+  - New modulation edges default to `min(1, span)`. `setEdgeAmount` clamps to the spec and ignores non-modulation edges. Changes hot-patch as a single `setEdgeAmount` op.
+  - 🧪 Cubic mapping round-trip, depth spec, registry lookup, store clamp and default, adapter data.
+  - 🌐 Ring-mod patch: the depth knob reduces the output level and applies as one `setEdgeAmount`.
 
 ## Phase 4 — Note input & polyphony
 
