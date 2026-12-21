@@ -3,16 +3,36 @@ import { describe, expect, it, vi } from 'vitest';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '@/state/uiStore';
 import { RESIZE_KEYBOARD_STEP, ResizeHandle } from './ResizeHandle';
 
-function renderHandle(side: 'left' | 'right', width = 300) {
+function renderHandle(side: 'left' | 'right' | 'bottom', size = 300, bounds = {}) {
   const onResize = vi.fn();
   const onReset = vi.fn();
   render(
-    <ResizeHandle side={side} width={width} label="Resize" onResize={onResize} onReset={onReset} />,
+    <ResizeHandle
+      side={side}
+      size={size}
+      label="Resize"
+      onResize={onResize}
+      onReset={onReset}
+      {...bounds}
+    />,
   );
   return { handle: screen.getByRole('separator', { name: 'Resize' }), onResize, onReset };
 }
 
 describe('ResizeHandle', () => {
+  it('grows the bottom panel when dragged up, with its own bounds and arrow keys', () => {
+    const { handle, onResize } = renderHandle('bottom', 200, { min: 120, max: 600 });
+    expect(handle).toHaveAttribute('aria-orientation', 'horizontal');
+    fireEvent.pointerDown(handle, { button: 0, clientY: 500, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 440, pointerId: 1 });
+    expect(onResize).toHaveBeenLastCalledWith(260);
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    expect(onResize).toHaveBeenLastCalledWith(200 + RESIZE_KEYBOARD_STEP);
+    fireEvent.keyDown(handle, { key: 'End' });
+    expect(onResize).toHaveBeenLastCalledWith(600);
+  });
+
   it('exposes the current width as an ARIA value', () => {
     const { handle } = renderHandle('left', 280);
     expect(handle).toHaveAttribute('aria-valuenow', '280');

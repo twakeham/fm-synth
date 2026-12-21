@@ -214,23 +214,53 @@ body.is-resizing .resize-handle:active::after {
   background: var(--interactive-accent-hover);
 }
 
-/* Bottom panel */
+/* Bottom panel (height set inline from the store) */
 .bottom-panel {
   flex: none;
   display: flex;
   flex-direction: column;
-  height: 132px;
   background: var(--background-secondary);
-  border-top: 1px solid var(--background-modifier-border);
 }
 
 .bottom-panel-header {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 30px;
-  padding: 0 8px 0 12px;
+  height: 32px;
+  padding: 0 8px 0 8px;
   color: var(--text-muted);
+}
+
+.bottom-panel-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.bottom-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.bottom-panel-tab:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.bottom-panel-tab.is-active {
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.bottom-panel-tab.is-active svg {
+  color: var(--text-accent);
 }
 
 .bottom-panel-collapse {
@@ -240,6 +270,37 @@ body.is-resizing .resize-handle:active::after {
 .bottom-panel-content {
   flex: 1;
   min-height: 0;
+}
+
+/* Horizontal resize handle above the bottom panel */
+.resize-handle-bottom {
+  width: auto;
+  height: 7px;
+  margin: -3px 0;
+  cursor: row-resize;
+}
+
+.resize-handle-bottom::after {
+  top: 3px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+}
+
+.resize-handle-bottom:hover::after,
+.resize-handle-bottom:focus-visible::after,
+body.is-resizing-rows .resize-handle-bottom:active::after {
+  top: 2.5px;
+  left: 0;
+  width: auto;
+  height: 2px;
+}
+
+body.is-resizing-rows {
+  cursor: row-resize;
+  user-select: none;
 }
 
 /* Status bar */

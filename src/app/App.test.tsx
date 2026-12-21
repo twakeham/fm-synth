@@ -46,7 +46,7 @@ describe('App shell', () => {
     expect(screen.queryByTestId('right-sidebar')).not.toBeInTheDocument();
   });
 
-  it('toggles sidebars and the keyboard panel from the ribbon and tab bar', async () => {
+  it('toggles sidebars and the bottom panel from the ribbon and tab bar', async () => {
     const user = userEvent.setup();
     render(<App />);
 

@@ -3,6 +3,22 @@
   border-top: 1px solid var(--background-modifier-border);
 }
 
+.scope-display.is-fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.scope-display.is-fill .scope-screen {
+  flex: 1;
+  min-height: 0;
+}
+
+.scope-display.is-fill .scope-canvas {
+  height: 100%;
+}
+
 .scope-screen {
   position: relative;
 }

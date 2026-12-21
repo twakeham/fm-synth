@@ -85,6 +85,15 @@ function FlowEditor() {
           width: n.measured?.width ?? NODE_WIDTH,
           height: n.measured?.height ?? NODE_WIDTH,
         }));
+        // Keep new nodes out from under the minimap and zoom controls.
+        for (const overlay of wrapperRef.current?.querySelectorAll(
+          '.react-flow__minimap, .react-flow__controls',
+        ) ?? []) {
+          const r = overlay.getBoundingClientRect();
+          const a = screenToFlowPosition({ x: r.left, y: r.top });
+          const b = screenToFlowPosition({ x: r.right, y: r.bottom });
+          obstacles.push({ ...a, width: b.x - a.x, height: b.y - a.y });
+        }
         const desired = {
           x: visible.x + (visible.width - size.width) / 2,
           y: visible.y + (visible.height - size.height) / 2,

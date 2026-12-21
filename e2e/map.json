@@ -5,13 +5,23 @@
   "src/main.tsx": ["*"],
   "src/app/": ["*"],
   "src/ui/theme/": ["e2e/app.spec.ts"],
-  "src/ui/layout/": ["e2e/shell.spec.ts", "e2e/editor.spec.ts", "e2e/audio.spec.ts"],
+  "src/ui/layout/": [
+    "e2e/shell.spec.ts",
+    "e2e/editor.spec.ts",
+    "e2e/audio.spec.ts",
+    "e2e/scope-panel.spec.ts"
+  ],
   "src/ui/commands/": ["e2e/shell.spec.ts"],
   "src/commands/": ["e2e/shell.spec.ts", "e2e/editor.spec.ts"],
-  "src/state/": ["e2e/shell.spec.ts", "e2e/editor.spec.ts", "e2e/audio.spec.ts"],
+  "src/state/": [
+    "e2e/shell.spec.ts",
+    "e2e/editor.spec.ts",
+    "e2e/audio.spec.ts",
+    "e2e/scope-panel.spec.ts"
+  ],
   "src/model/": ["e2e/editor.spec.ts"],
   "src/nodes/": ["e2e/editor.spec.ts", "e2e/audio.spec.ts"],
-  "src/nodes/scope/": ["e2e/scope.spec.ts"],
+  "src/nodes/scope/": ["e2e/scope.spec.ts", "e2e/scope-panel.spec.ts"],
   "src/audio/": ["e2e/audio.spec.ts"],
   "src/ui/audio/": ["e2e/audio.spec.ts"],
   "src/ui/graph/": ["e2e/editor.spec.ts"],
@@ -22,5 +32,6 @@
   "package.json": ["*"],
   "pnpm-lock.yaml": ["*"],
   "vite.config.ts": ["*"],
-  "playwright.config.ts": ["*"]
+  "playwright.config.ts": ["*"],
+  "src/ui/scope/": ["e2e/scope-panel.spec.ts"]
 }

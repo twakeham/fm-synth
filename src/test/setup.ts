@@ -19,6 +19,10 @@ class DOMMatrixReadOnlyStub {
 }
 globalThis.DOMMatrixReadOnly ??= DOMMatrixReadOnlyStub as unknown as typeof DOMMatrixReadOnly;
 
+// jsdom has no canvas; components treat a null context as "nothing to draw".
+HTMLCanvasElement.prototype.getContext = (() =>
+  null) as typeof HTMLCanvasElement.prototype.getContext;
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

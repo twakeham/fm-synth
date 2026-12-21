@@ -1,4 +1,5 @@
 import {
+  Activity,
   Boxes,
   FolderOpen,
   Magnet,
@@ -6,6 +7,7 @@ import {
   PanelBottom,
   PanelLeft,
   PanelRight,
+  Piano,
   Plus,
   RotateCcw,
   SquareTerminal,
@@ -24,6 +26,8 @@ export const CORE_COMMAND_IDS = {
   toggleLeftSidebar: 'layout:toggle-left-sidebar',
   toggleRightSidebar: 'layout:toggle-right-sidebar',
   toggleBottomPanel: 'layout:toggle-bottom-panel',
+  showScopePanel: 'layout:show-scope-panel',
+  showKeyboardPanel: 'layout:show-keyboard-panel',
   resetLayout: 'layout:reset',
   showNodePalette: 'nodes:show-palette',
   showPatchLibrary: 'patches:show-library',
@@ -61,9 +65,21 @@ export function getCoreCommands(): Command[] {
     },
     {
       id: ids.toggleBottomPanel,
-      name: 'Toggle keyboard panel',
+      name: 'Toggle bottom panel',
       icon: PanelBottom,
       run: () => ui().toggleBottomPanel(),
+    },
+    {
+      id: ids.showScopePanel,
+      name: 'Show scope panel',
+      icon: Activity,
+      run: () => ui().showBottomPanelView('scope'),
+    },
+    {
+      id: ids.showKeyboardPanel,
+      name: 'Show keyboard panel',
+      icon: Piano,
+      run: () => ui().showBottomPanelView('keyboard'),
     },
     { id: ids.resetLayout, name: 'Reset layout', icon: RotateCcw, run: () => ui().resetLayout() },
     {

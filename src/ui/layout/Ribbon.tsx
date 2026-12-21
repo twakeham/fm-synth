@@ -1,8 +1,8 @@
 import {
   Boxes,
   FolderOpen,
+  PanelBottom,
   PanelLeft,
-  Piano,
   SquareTerminal,
   Volume2,
   VolumeX,
@@ -77,8 +77,8 @@ export function Ribbon() {
         onClick={() => ui().setCommandPaletteOpen(true)}
       />
       <RibbonButton
-        icon={Piano}
-        label="Toggle keyboard panel"
+        icon={PanelBottom}
+        label="Toggle bottom panel"
         active={bottomOpen}
         testId="ribbon-toggle-bottom-panel"
         onClick={() => ui().toggleBottomPanel()}

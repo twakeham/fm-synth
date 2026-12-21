@@ -121,7 +121,16 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
   - 🧪 Trigger (single and shared), frequency estimate, waveform and spectrum mapping.
   - 🔊 Per-channel analysers are isolated. Pass-through is per channel. The preview captures each channel, follows parameter changes, clears when there are no scopes, and renders automatically (debounced).
   - 🌐 The preview follows a ratio change while audio is paused, and switches to live on resume. A scope that isn't connected to the output still shows live signal. Multiple channels overlay and pass through. Spectrum mode works, and the signal indicator turns off when the input is deleted. Per-channel trace colours are correct. This spec runs at 1600×900.
-- **Editor fix:** nodes added by click now prefer free spots inside the visible area. If none fits, the canvas pans just far enough to show the new node.
+- **Editor fix:** nodes added by click now prefer free spots inside the visible area, avoiding the minimap and zoom controls. If none fits, the canvas pans just far enough to show the new node.
+- **Bottom-panel Scope tab ✅:**
+  - The bottom panel now has **Keyboard** and **Scope** tabs. It is resizable vertically (120–600 px, default 200). The active tab and the height persist across reloads.
+  - The Scope tab shows any Scope node in the active patch at full panel width, through the same `ScopeDisplay` component the node uses.
+    - A **Source** dropdown picks the node. Choosing one selects it on the canvas, and selecting a Scope node on the canvas switches the panel to it.
+    - The panel has its own **View / Range / Time** settings, persisted in `uiStore.scopePanel` and independent of the node's own params.
+    - Empty state offers "Add Scope node".
+  - Commands: "Show scope panel", "Show keyboard panel". The bottom panel toggle is renamed "Toggle bottom panel".
+  - 🧪 ScopePanel (empty states, options, both-way selection sync, settings), bottom-height and scope-settings store logic, bottom resize handle.
+  - 🌐 Add from the empty state. Choose a source, which highlights it and shows its channels. Panel range is independent of the node. Canvas selection switches the panel. Tab, settings and height persist after reload.
 - Next: Gain, Mixer, Constant, then the rest as their phases need them. The larger inspector view of the scope arrives with the inspector in Phase 6.
 
 ## Phase 4 — Note input & polyphony

@@ -2,6 +2,7 @@ import { Activity } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
 import { SCOPE_CHANNELS, createScopeAudio, scopeInputId, scopeOutputId } from './audio';
+import { SCOPE_RANGES, formatRange } from './options';
 import { ScopeBody } from './ScopeBody';
 
 const CHANNELS = Array.from({ length: SCOPE_CHANNELS }, (_, i) => i);
@@ -31,14 +32,7 @@ export const scopeNode: NodeDefinition = {
     choice(
       'range',
       'Range',
-      [
-        ['0.25', '±0.25'],
-        ['0.5', '±0.5'],
-        ['1', '±1'],
-        ['2', '±2'],
-        ['4', '±4'],
-        ['8', '±8'],
-      ],
+      SCOPE_RANGES.map((r) => [String(r), formatRange(r)] as const),
       '1',
     ),
     num('window', 'Time', 1, 100, 10, {

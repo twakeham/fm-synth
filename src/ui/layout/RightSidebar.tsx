@@ -13,7 +13,7 @@ export function RightSidebar() {
     <>
       <ResizeHandle
         side="right"
-        width={width}
+        size={width}
         label="Resize right sidebar"
         onResize={setWidth}
         onReset={() => setWidth(DEFAULT_RIGHT_WIDTH)}

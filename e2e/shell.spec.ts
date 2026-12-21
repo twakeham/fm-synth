@@ -32,7 +32,7 @@ test.describe('sidebars', () => {
     await expect(page.getByTestId('left-sidebar')).toBeHidden();
     await runCommand(page, 'toggle right sidebar');
     await expect(page.getByTestId('right-sidebar')).toBeHidden();
-    await runCommand(page, 'toggle keyboard panel');
+    await runCommand(page, 'toggle bottom panel');
     await expect(page.getByTestId('bottom-panel')).toBeHidden();
 
     await runCommand(page, 'reset layout');

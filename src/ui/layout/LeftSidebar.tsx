@@ -56,7 +56,7 @@ export function LeftSidebar() {
       </aside>
       <ResizeHandle
         side="left"
-        width={width}
+        size={width}
         label="Resize left sidebar"
         onResize={setWidth}
         onReset={() => setWidth(DEFAULT_LEFT_WIDTH)}

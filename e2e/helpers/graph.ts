@@ -72,7 +72,24 @@ export async function addNode(page: Page, type: string): Promise<string> {
   await expect.poll(async () => (await nodeIds(page, type)).length).toBe(before.size + 1);
   const id = (await nodeIds(page, type)).find((i) => !before.has(i))!;
   await expect(nodeEl(page, id)).toBeVisible();
+  await waitForStableBox(nodeEl(page, id));
   return id;
+}
+
+/** Waits until an element stops moving (e.g. after the canvas pans to reveal a new node). */
+export async function waitForStableBox(locator: Locator): Promise<void> {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const box = JSON.stringify(await locator.boundingBox());
+        const stable = box === last;
+        last = box;
+        return stable;
+      },
+      { intervals: [50, 50, 100] },
+    )
+    .toBe(true);
 }
 
 async function center(locator: Locator): Promise<{ x: number; y: number }> {

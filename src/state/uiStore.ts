@@ -2,11 +2,15 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type LeftSidebarView = 'nodes' | 'patches';
+export type BottomPanelView = 'keyboard' | 'scope';
 
 export const SIDEBAR_MIN_WIDTH = 180;
 export const SIDEBAR_MAX_WIDTH = 520;
 export const DEFAULT_LEFT_WIDTH = 260;
 export const DEFAULT_RIGHT_WIDTH = 300;
+export const BOTTOM_PANEL_MIN_HEIGHT = 120;
+export const BOTTOM_PANEL_MAX_HEIGHT = 600;
+export const DEFAULT_BOTTOM_HEIGHT = 200;
 export const UI_STORAGE_KEY = 'fm-synth:ui';
 
 export interface LayoutState {
@@ -15,7 +19,9 @@ export interface LayoutState {
   bottomPanelOpen: boolean;
   leftSidebarWidth: number;
   rightSidebarWidth: number;
+  bottomPanelHeight: number;
   leftSidebarView: LeftSidebarView;
+  bottomPanelView: BottomPanelView;
 }
 
 export interface EditorPrefs {
@@ -23,10 +29,18 @@ export interface EditorPrefs {
   showMinimap: boolean;
 }
 
+/** Display settings of the bottom-panel scope, independent of any Scope node's own. */
+export interface ScopePanelSettings {
+  mode: 'scope' | 'spectrum';
+  range: number;
+  windowMs: number;
+}
+
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = { snapToGrid: true, showMinimap: true };
+export const DEFAULT_SCOPE_PANEL: ScopePanelSettings = { mode: 'scope', range: 1, windowMs: 10 };
 export const GRID_SIZE = 16;
 
-type PersistedUiState = LayoutState & EditorPrefs;
+type PersistedUiState = LayoutState & EditorPrefs & { scopePanel: ScopePanelSettings };
 
 export interface UiState extends PersistedUiState {
   commandPaletteOpen: boolean;
@@ -37,8 +51,12 @@ export interface UiState extends PersistedUiState {
   toggleMinimap: () => void;
   setLeftSidebarWidth: (width: number) => void;
   setRightSidebarWidth: (width: number) => void;
+  setBottomPanelHeight: (height: number) => void;
   /** Opens the left sidebar on the given view, or collapses it if already showing that view. */
   showLeftSidebarView: (view: LeftSidebarView, options?: { toggle?: boolean }) => void;
+  /** Opens the bottom panel on the given view. */
+  showBottomPanelView: (view: BottomPanelView) => void;
+  setScopePanel: (settings: Partial<ScopePanelSettings>) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   resetLayout: () => void;
 }
@@ -49,7 +67,9 @@ export const DEFAULT_LAYOUT: LayoutState = {
   bottomPanelOpen: true,
   leftSidebarWidth: DEFAULT_LEFT_WIDTH,
   rightSidebarWidth: DEFAULT_RIGHT_WIDTH,
+  bottomPanelHeight: DEFAULT_BOTTOM_HEIGHT,
   leftSidebarView: 'nodes',
+  bottomPanelView: 'keyboard',
 };
 
 export function clampSidebarWidth(width: number): number {
@@ -57,11 +77,17 @@ export function clampSidebarWidth(width: number): number {
   return Math.round(Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width)));
 }
 
+export function clampBottomPanelHeight(height: number): number {
+  if (!Number.isFinite(height)) return DEFAULT_BOTTOM_HEIGHT;
+  return Math.round(Math.min(BOTTOM_PANEL_MAX_HEIGHT, Math.max(BOTTOM_PANEL_MIN_HEIGHT, height)));
+}
+
 export const useUiStore = create<UiState>()(
   persist(
     (set, get) => ({
       ...DEFAULT_LAYOUT,
       ...DEFAULT_EDITOR_PREFS,
+      scopePanel: DEFAULT_SCOPE_PANEL,
       commandPaletteOpen: false,
       toggleLeftSidebar: () => set((s) => ({ leftSidebarOpen: !s.leftSidebarOpen })),
       toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
@@ -70,6 +96,7 @@ export const useUiStore = create<UiState>()(
       toggleMinimap: () => set((s) => ({ showMinimap: !s.showMinimap })),
       setLeftSidebarWidth: (width) => set({ leftSidebarWidth: clampSidebarWidth(width) }),
       setRightSidebarWidth: (width) => set({ rightSidebarWidth: clampSidebarWidth(width) }),
+      setBottomPanelHeight: (height) => set({ bottomPanelHeight: clampBottomPanelHeight(height) }),
       showLeftSidebarView: (view, options) => {
         const { leftSidebarOpen, leftSidebarView } = get();
         if (options?.toggle && leftSidebarOpen && leftSidebarView === view) {
@@ -78,6 +105,8 @@ export const useUiStore = create<UiState>()(
           set({ leftSidebarOpen: true, leftSidebarView: view });
         }
       },
+      showBottomPanelView: (view) => set({ bottomPanelOpen: true, bottomPanelView: view }),
+      setScopePanel: (settings) => set((s) => ({ scopePanel: { ...s.scopePanel, ...settings } })),
       setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
       resetLayout: () => set({ ...DEFAULT_LAYOUT }),
     }),
@@ -91,9 +120,12 @@ export const useUiStore = create<UiState>()(
         bottomPanelOpen: s.bottomPanelOpen,
         leftSidebarWidth: s.leftSidebarWidth,
         rightSidebarWidth: s.rightSidebarWidth,
+        bottomPanelHeight: s.bottomPanelHeight,
         leftSidebarView: s.leftSidebarView,
+        bottomPanelView: s.bottomPanelView,
         snapToGrid: s.snapToGrid,
         showMinimap: s.showMinimap,
+        scopePanel: s.scopePanel,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<PersistedUiState>;
@@ -102,6 +134,10 @@ export const useUiStore = create<UiState>()(
           ...p,
           leftSidebarWidth: clampSidebarWidth(p.leftSidebarWidth ?? current.leftSidebarWidth),
           rightSidebarWidth: clampSidebarWidth(p.rightSidebarWidth ?? current.rightSidebarWidth),
+          bottomPanelHeight: clampBottomPanelHeight(
+            p.bottomPanelHeight ?? current.bottomPanelHeight,
+          ),
+          scopePanel: { ...current.scopePanel, ...p.scopePanel },
         };
       },
     },

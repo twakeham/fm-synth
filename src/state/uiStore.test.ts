@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  BOTTOM_PANEL_MAX_HEIGHT,
+  BOTTOM_PANEL_MIN_HEIGHT,
   DEFAULT_LAYOUT,
+  DEFAULT_SCOPE_PANEL,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
   UI_STORAGE_KEY,
@@ -31,6 +34,31 @@ describe('uiStore', () => {
     expect(state().leftSidebarWidth).toBe(SIDEBAR_MIN_WIDTH);
     expect(state().rightSidebarWidth).toBe(SIDEBAR_MAX_WIDTH);
     expect(clampSidebarWidth(Number.NaN)).toBe(SIDEBAR_MIN_WIDTH);
+  });
+
+  it('clamps the bottom panel height and opens it on a chosen view', () => {
+    state().setBottomPanelHeight(10);
+    expect(state().bottomPanelHeight).toBe(BOTTOM_PANEL_MIN_HEIGHT);
+    state().setBottomPanelHeight(10_000);
+    expect(state().bottomPanelHeight).toBe(BOTTOM_PANEL_MAX_HEIGHT);
+
+    useUiStore.setState({ bottomPanelOpen: false });
+    state().showBottomPanelView('scope');
+    expect(state()).toMatchObject({ bottomPanelOpen: true, bottomPanelView: 'scope' });
+  });
+
+  it('updates scope panel settings partially and rehydrates them over defaults', async () => {
+    useUiStore.setState({ scopePanel: DEFAULT_SCOPE_PANEL });
+    state().setScopePanel({ range: 4 });
+    expect(state().scopePanel).toEqual({ ...DEFAULT_SCOPE_PANEL, range: 4 });
+
+    localStorage.setItem(
+      UI_STORAGE_KEY,
+      JSON.stringify({ state: { scopePanel: { windowMs: 50 }, bottomPanelHeight: 1 }, version: 1 }),
+    );
+    await useUiStore.persist.rehydrate();
+    expect(state().scopePanel).toEqual({ ...DEFAULT_SCOPE_PANEL, range: 4, windowMs: 50 });
+    expect(state().bottomPanelHeight).toBe(BOTTOM_PANEL_MIN_HEIGHT);
   });
 
   it('showLeftSidebarView opens the sidebar on a view and optionally toggles it closed', () => {

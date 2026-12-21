@@ -22,15 +22,15 @@ export async function widthOf(locator: Locator): Promise<number> {
   return Math.round(box.width);
 }
 
-/** Drags a resize handle horizontally by `dx` pixels using real pointer input. */
-export async function dragHandle(page: Page, handle: Locator, dx: number): Promise<void> {
+/** Drags a resize handle by (`dx`, `dy`) pixels using real pointer input. */
+export async function dragHandle(page: Page, handle: Locator, dx: number, dy = 0): Promise<void> {
   const box = await handle.boundingBox();
   if (!box) throw new Error('Handle is not visible');
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + dx / 2, y, { steps: 5 });
-  await page.mouse.move(x + dx, y, { steps: 5 });
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 5 });
+  await page.mouse.move(x + dx, y + dy, { steps: 5 });
   await page.mouse.up();
 }
