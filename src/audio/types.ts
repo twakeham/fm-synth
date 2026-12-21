@@ -26,6 +26,8 @@ export interface AudioNodeHandle {
   analysers?: readonly AnalyserNode[];
   /** Receives note events (e.g. the Keyboard node). */
   onNote?: (event: NoteEvent) => void;
+  /** For envelope-like nodes: true once the output has decayed to silence. */
+  isIdle?: () => boolean;
   dispose: () => void;
 }
 

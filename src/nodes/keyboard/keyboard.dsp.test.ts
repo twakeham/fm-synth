@@ -1,43 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AudioGraphRuntime } from '@/audio/runtime';
-import type { NoteEvent } from '@/input/notes';
 import type { Graph } from '@/model/types';
 import { estimateFrequency, peak } from '@/test/audio/analysis';
-import { TEST_SAMPLE_RATE as SR, testNode, unityOutput, wire } from '@/test/audio/graphs';
-
-const on = (note: number, velocity = 1): NoteEvent => ({
-  kind: 'noteOn',
-  note,
-  velocity,
-  source: 'test',
-});
-const off = (note: number): NoteEvent => ({ kind: 'noteOff', note, source: 'test' });
-
-/**
- * Renders `graph` for 0.2 s per step; before each step's audio, the step's
- * note events are dispatched (via OfflineAudioContext.suspend).
- */
-async function renderSteps(graph: Graph, steps: NoteEvent[][]): Promise<Float32Array[]> {
-  const stepSeconds = 0.2;
-  const ctx = new OfflineAudioContext({
-    numberOfChannels: 1,
-    length: Math.round(steps.length * stepSeconds * SR),
-    sampleRate: SR,
-  });
-  const runtime = new AudioGraphRuntime(ctx, ctx.destination, { fadeTime: 0 });
-  runtime.update(graph);
-  steps[0]!.forEach((e) => runtime.dispatchNote(e));
-  steps.slice(1).forEach((events, i) => {
-    void ctx.suspend((i + 1) * stepSeconds).then(() => {
-      events.forEach((e) => runtime.dispatchNote(e));
-      return ctx.resume();
-    });
-  });
-  const samples = (await ctx.startRendering()).getChannelData(0);
-  const len = Math.round(stepSeconds * SR);
-  // Skip the first 20 ms of each step so the output limiter settles.
-  return steps.map((_, i) => samples.subarray(i * len + Math.round(0.02 * SR), (i + 1) * len));
-}
+import {
+  TEST_SAMPLE_RATE as SR,
+  noteOff as off,
+  noteOn as on,
+  renderNoteSteps as renderSteps,
+  testNode,
+  unityOutput,
+  wire,
+} from '@/test/audio/graphs';
 
 const pitchedTone = (keyboardParams = {}): Graph => ({
   nodes: [testNode('keyboard', 'kb', keyboardParams), testNode('operator', 'op'), unityOutput()],

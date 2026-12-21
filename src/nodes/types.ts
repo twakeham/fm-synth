@@ -43,6 +43,8 @@ export interface NodeDefinition {
   /** Extra UI rendered below the params, e.g. the scope display. */
   Body?: ComponentType<NodeBodyProps>;
   defaultData?: () => Record<string, unknown>;
+  /** URLs of AudioWorklet modules `createAudio` needs (loaded once per audio context). */
+  worklets?: readonly string[];
   createAudio?: AudioFactory;
 }
 

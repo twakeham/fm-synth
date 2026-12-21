@@ -121,11 +121,16 @@ export class AudioGraphRuntime {
   private addNode(node: CompiledNode): void {
     const definition = this.registry.get(node.type);
     if (!definition?.createAudio) return;
-    const handle = definition.createAudio(
-      { ctx: this.ctx, destination: this.destination },
-      node.params,
-    );
-    this.nodes.set(node.id, handle);
+    try {
+      const handle = definition.createAudio(
+        { ctx: this.ctx, destination: this.destination },
+        node.params,
+      );
+      this.nodes.set(node.id, handle);
+    } catch (error) {
+      // e.g. a worklet that failed to load: leave the node silent rather than break the patch.
+      console.warn(`Could not create audio for ${node.type} node ${node.id}`, error);
+    }
   }
 
   private removeNode(id: string): void {

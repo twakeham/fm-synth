@@ -2,6 +2,7 @@ import type { Graph } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import type { ScopeCapture } from './probes';
 import { AudioGraphRuntime } from './runtime';
+import { loadWorklets } from './worklets';
 
 export const PREVIEW_SAMPLE_RATE = 48000;
 /** Longer than the scope analysers' fftSize so their buffers are full when rendering ends. */
@@ -68,6 +69,7 @@ export class ScopePreview {
       length: PREVIEW_LENGTH,
       sampleRate: PREVIEW_SAMPLE_RATE,
     });
+    await loadWorklets(ctx, this.registry);
     const runtime = new AudioGraphRuntime(ctx, ctx.destination, {
       registry: this.registry,
       fadeTime: 0,

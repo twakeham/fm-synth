@@ -10,14 +10,23 @@ async function wire(page: Page, from: string, fromPort: string, to: string, toPo
   await dragWire(page, handle(page, from, fromPort, 'source'), handle(page, to, toPort, 'target'));
 }
 
-/** Keyboard pitch → Operator → VCA (Gain 0) → Output, with `control` driving the VCA. */
-async function buildPlayablePatch(page: Page, control: 'gate' | 'velocity' = 'gate') {
+/**
+ * Keyboard pitch → Operator → VCA (Gain 0) → Output, with `control` driving
+ * the VCA (`envelope`: Keyboard gate → ADSR → VCA).
+ */
+async function buildPlayablePatch(page: Page, control: 'gate' | 'velocity' | 'envelope' = 'gate') {
   const kb = await addNode(page, 'keyboard');
   const op = await addNode(page, 'operator');
   const vca = await addNode(page, 'gain');
   await wire(page, kb, 'pitch', op, 'pitch');
   await wire(page, op, 'out', vca, 'in');
-  await wire(page, kb, control, vca, 'gain');
+  if (control === 'envelope') {
+    const env = await addNode(page, 'envelope');
+    await wire(page, kb, 'gate', env, 'gate');
+    await wire(page, env, 'out', vca, 'gain');
+  } else {
+    await wire(page, kb, control, vca, 'gain');
+  }
   await wire(page, vca, 'out', await nodeId(page, 'output'), 'in');
   await nodeEl(page, vca).getByRole('slider', { name: 'Gain / VCA Gain' }).focus();
   await page.keyboard.press('Home');
@@ -87,6 +96,22 @@ test('the panic command releases stuck notes', async ({ page }) => {
   await runCommand(page, 'all notes off');
   await expectSilent(page);
   await expect(page.getByTestId('piano-key-69')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('an ADSR envelope holds the note at its sustain level and releases it', async ({ page }) => {
+  await buildPlayablePatch(page, 'envelope');
+  await expectSilent(page);
+
+  await pressKey(page, 60);
+  await expectPeakNear(page, 261.63);
+  // Sustain 0.7 × Output volume 0.8 ≈ −5.0 dB (once the attack peak has left the analyser window).
+  const sustainDb = 20 * Math.log10(0.7 * 0.8);
+  await expect
+    .poll(async () => Math.abs((await getLevel(page))!.peakDb - sustainDb))
+    .toBeLessThan(0.5);
+
+  await page.mouse.up();
+  await expectSilent(page);
 });
 
 test('a gate can be watched on a scope', async ({ page }) => {

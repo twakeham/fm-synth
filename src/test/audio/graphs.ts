@@ -1,4 +1,6 @@
 import { AudioGraphRuntime } from '@/audio/runtime';
+import { loadWorklets } from '@/audio/worklets';
+import type { NoteEvent } from '@/input/notes';
 import type { Graph, GraphEdge, GraphNode, ParamValue } from '@/model/types';
 import { nodeRegistry } from '@/nodes/registry';
 
@@ -37,7 +39,49 @@ export async function renderGraph(graph: Graph, seconds = 0.5): Promise<Float32A
     length: Math.round(seconds * TEST_SAMPLE_RATE),
     sampleRate: TEST_SAMPLE_RATE,
   });
+  await loadWorklets(ctx);
   new AudioGraphRuntime(ctx, ctx.destination).update(graph);
   const samples = (await ctx.startRendering()).getChannelData(0);
   return samples.subarray(Math.round(SETTLE_SECONDS * TEST_SAMPLE_RATE));
+}
+
+export const noteOn = (note: number, velocity = 1): NoteEvent => ({
+  kind: 'noteOn',
+  note,
+  velocity,
+  source: 'test',
+});
+export const noteOff = (note: number): NoteEvent => ({ kind: 'noteOff', note, source: 'test' });
+
+/**
+ * Renders `graph` for `stepSeconds` per step; before each step's audio, the
+ * step's note events are dispatched (via OfflineAudioContext.suspend). Returns
+ * each step's samples, minus the first `skipSeconds` (limiter settling).
+ */
+export async function renderNoteSteps(
+  graph: Graph,
+  steps: NoteEvent[][],
+  { stepSeconds = 0.2, skipSeconds = 0.02 } = {},
+): Promise<Float32Array[]> {
+  const SR = TEST_SAMPLE_RATE;
+  const ctx = new OfflineAudioContext({
+    numberOfChannels: 1,
+    length: Math.round(steps.length * stepSeconds * SR),
+    sampleRate: SR,
+  });
+  await loadWorklets(ctx);
+  const runtime = new AudioGraphRuntime(ctx, ctx.destination, { fadeTime: 0 });
+  runtime.update(graph);
+  steps[0]!.forEach((e) => runtime.dispatchNote(e));
+  steps.slice(1).forEach((events, i) => {
+    void ctx.suspend((i + 1) * stepSeconds).then(() => {
+      events.forEach((e) => runtime.dispatchNote(e));
+      return ctx.resume();
+    });
+  });
+  const samples = (await ctx.startRendering()).getChannelData(0);
+  const len = Math.round(stepSeconds * SR);
+  return steps.map((_, i) =>
+    samples.subarray(i * len + Math.round(skipSeconds * SR), (i + 1) * len),
+  );
 }

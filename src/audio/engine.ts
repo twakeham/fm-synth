@@ -4,6 +4,7 @@ import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import { levelOf, peakFrequency, type Level } from './analysis';
 import type { PatchOp } from './diff';
 import { AudioGraphRuntime } from './runtime';
+import { loadWorklets } from './worklets';
 
 export type AudioStatus = 'off' | 'running' | 'suspended' | 'unsupported' | 'error';
 
@@ -48,6 +49,7 @@ const nextFrame = (callback: () => void) => {
  */
 export class AudioEngine {
   private context: AudioContext | null = null;
+  private ready: Promise<void> | null = null;
   private runtime: AudioGraphRuntime | null = null;
   private analyser: AnalyserNode | null = null;
   private graph: Graph | null = null;
@@ -80,7 +82,8 @@ export class AudioEngine {
   async start(): Promise<void> {
     if (this.state.status === 'unsupported') return;
     try {
-      if (!this.context) this.createGraph();
+      this.ready ??= this.createGraph();
+      await this.ready;
       await this.context!.resume();
       this.updateStatus();
     } catch (error) {
@@ -158,8 +161,10 @@ export class AudioEngine {
     this.setState({ status: isSupported() ? 'off' : 'unsupported', sampleRate: null });
   }
 
-  private createGraph(): void {
+  private async createGraph(): Promise<void> {
     const ctx = this.createContext();
+    this.context = ctx;
+    await loadWorklets(ctx, this.registry);
     const masterBus = new GainNode(ctx);
     const analyser = new AnalyserNode(ctx, {
       fftSize: ANALYSER_FFT_SIZE,
@@ -167,7 +172,6 @@ export class AudioEngine {
     });
     masterBus.connect(analyser).connect(ctx.destination);
     ctx.addEventListener('statechange', () => this.updateStatus());
-    this.context = ctx;
     this.analyser = analyser;
     this.runtime = new AudioGraphRuntime(ctx, masterBus, { registry: this.registry });
     this.sync();

@@ -176,7 +176,7 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 | Node                                        | Ports (in → out)                                             | Implementation                                                                                                               | Default domain               |
 | ------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | **Operator**                                | pitch, fm(audio) + mod inputs (level = AM, feedback) → audio | Native `OscillatorNode` (sine/square/saw/tri). Ratio mode: pitch × ratio. Fixed mode: Hz. Operator worklet when feedback > 0 | voice                        |
-| **ADSR Envelope**                           | gate, retrigger → control                                    | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                           | voice                        |
+| **ADSR Envelope**                           | gate, retrigger, velocity → control                          | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                           | voice                        |
 | **Gain / VCA**                              | audio, gain(control) → audio                                 | `GainNode`                                                                                                                   | auto                         |
 | **Mixer**                                   | 4–8 audio ins → audio                                        | `GainNode` per channel → sum                                                                                                 | auto                         |
 | **Filter**                                  | audio, cutoff, Q → audio                                     | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                          | auto                         |
@@ -243,7 +243,8 @@ type NoteEvent =
 ### 6.4 AudioContext lifecycle
 
 - The AudioContext is created lazily on the first user gesture. Until then a "Click to enable audio" banner is shown.
-- Worklet modules are loaded once (`audioWorklet.addModule`) before the first build.
+- Worklet modules are declared by node definitions (`worklets`) and loaded once per context (`loadWorklets`, using `audioWorklet.addModule`) before the first build. The offline scope preview loads them into each offline context.
+- Worklet settings that must line up with note events are k-rate AudioParams, not port messages; port messages arrive asynchronously. The port is used only for dispose and status, such as envelope idle.
 - **Status bar:** shows sample rate, active voices, and an estimated CPU figure from `AudioContext` render-capacity where available. Elsewhere it uses a main-thread estimate.
 
 ### 6.5 Test hooks

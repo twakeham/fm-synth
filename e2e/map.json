@@ -22,7 +22,7 @@
   "src/model/": ["e2e/editor.spec.ts"],
   "src/nodes/": ["e2e/editor.spec.ts", "e2e/audio.spec.ts"],
   "src/nodes/scope/": ["e2e/scope.spec.ts", "e2e/scope-panel.spec.ts"],
-  "src/audio/": ["e2e/audio.spec.ts"],
+  "src/audio/": ["e2e/audio.spec.ts", "e2e/keyboard.spec.ts"],
   "src/ui/audio/": ["e2e/audio.spec.ts"],
   "src/ui/graph/": ["e2e/editor.spec.ts"],
   "src/ui/palette/": ["e2e/editor.spec.ts"],
@@ -39,5 +39,6 @@
   "src/nodes/constant/": ["e2e/nodes.spec.ts"],
   "src/input/": ["e2e/keyboard.spec.ts"],
   "src/ui/keyboard/": ["e2e/keyboard.spec.ts"],
-  "src/nodes/keyboard/": ["e2e/keyboard.spec.ts"]
+  "src/nodes/keyboard/": ["e2e/keyboard.spec.ts"],
+  "src/nodes/envelope/": ["e2e/keyboard.spec.ts"]
 }

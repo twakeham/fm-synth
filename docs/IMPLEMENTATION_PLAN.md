@@ -180,6 +180,28 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview
 - 🔊 Pitch follows notes, starting at A4. Legato fallback, transpose, gate open while held, velocity output.
 - 🌐 Hold, glide and release with silence. Octave shift changes range and pitch. Strike position sets velocity (more than 6 dB apart). Panic releases a stuck note.
 
+### 4b — ADSR envelope ✅
+
+- **`EnvelopeCore`** (`src/nodes/envelope/envelopeCore.ts`) is a pure, per-sample state machine shared by the worklet and unit tests.
+  - Gate threshold 0.5. A rising gate, or a rising Retrig while the gate is high, restarts the attack from the current output, so there are no clicks.
+  - **Exp curve:** a concave attack towards an overshoot target that reaches 1.0 in exactly the attack time. Decay and release fall 60 dB in their set times.
+  - **Linear curve:** constant-rate segments. Decay and release rates are fixed when the stage starts.
+  - **Velocity:** gain = 1 − sens·(1 − velocity), captured at note onset. A softer note over a louder tail decays smoothly to the new level instead of jumping down.
+  - Goes idle (output exactly 0) once the release falls below −80 dB.
+- **`adsr-envelope` AudioWorklet:**
+  - Gate, retrigger and velocity arrive as 3 channels through a `ChannelMergerNode`.
+  - All settings are k-rate AudioParams, so changes land at deterministic render times. Port messages can arrive late, which raced note onsets in offline renders.
+  - Attack, decay, sustain and release are modulatable sockets. Curve, Vel. sens and "velocity connected" are internal params.
+  - It posts idle transitions; these will free voices in 4c.
+- **Velocity input:** an unconnected Velocity input counts as full velocity, so Vel. sens only applies when wired.
+- **Worklet loading:**
+  - Node definitions declare `worklets` (Vite `?worker&url`).
+  - `loadWorklets(ctx)` adds each module once per context. The engine awaits it before building, and so do the offline scope preview and the DSP helpers.
+  - The runtime skips (with a warning) any node whose audio fails to build.
+- 🧪 Timing for both curves, concave attack, release to idle, release mid-attack, re-gate and retrigger continuity, velocity scaling, soft-over-loud continuity, zero-time clamping.
+- 🔊 The real worklet in Chromium: ADSR shape, silence before a note, velocity when connected or ignored, socket modulation of sustain.
+- 🌐 Keyboard → ADSR → VCA in the production build: the held note sits at the sustain level, then goes silent after release. This also proves worklets load from the built assets.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.
