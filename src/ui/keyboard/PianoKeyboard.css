@@ -1,0 +1,96 @@
+.piano {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0 12px 10px;
+}
+
+.piano-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.piano-range {
+  min-width: 64px;
+  font-family: var(--font-monospace);
+  text-align: center;
+}
+
+.piano-keys {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  touch-action: none;
+  user-select: none;
+}
+
+.piano-key {
+  cursor: pointer;
+}
+
+.piano-key:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.piano-key.is-white {
+  position: relative;
+  flex: 1;
+  border: 1px solid var(--background-modifier-border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+  background: #d8d8d8;
+}
+
+.piano-key.is-white + .piano-key.is-white {
+  border-left: none;
+}
+
+.piano-key.is-white:hover {
+  background: #e8e8e8;
+}
+
+.piano-key.is-black {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  height: 60%;
+  transform: translateX(-50%);
+  border: 1px solid #111;
+  border-top: none;
+  border-radius: 0 0 3px 3px;
+  background: #1a1a1a;
+}
+
+.piano-key.is-black:hover {
+  background: #2c2c2c;
+}
+
+.piano-key.is-active.is-white {
+  background: var(--interactive-accent-hover);
+}
+
+.piano-key.is-active.is-black {
+  background: var(--interactive-accent);
+}
+
+.piano-label {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+  color: #555;
+  font-family: var(--font-monospace);
+  font-size: 9px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.piano-key.is-active .piano-label {
+  color: var(--text-on-accent);
+}

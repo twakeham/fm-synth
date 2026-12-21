@@ -36,5 +36,8 @@
   "src/ui/scope/": ["e2e/scope-panel.spec.ts"],
   "src/nodes/gain/": ["e2e/nodes.spec.ts"],
   "src/nodes/mixer/": ["e2e/nodes.spec.ts"],
-  "src/nodes/constant/": ["e2e/nodes.spec.ts"]
+  "src/nodes/constant/": ["e2e/nodes.spec.ts"],
+  "src/input/": ["e2e/keyboard.spec.ts"],
+  "src/ui/keyboard/": ["e2e/keyboard.spec.ts"],
+  "src/nodes/keyboard/": ["e2e/keyboard.spec.ts"]
 }

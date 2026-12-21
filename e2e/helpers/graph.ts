@@ -27,6 +27,9 @@ declare global {
       getAudioState: () => { status: string; sampleRate: number | null };
       getEngineStats: () => { syncs: number; ops: number; lastOps: string[] };
       getEngineSnapshot: () => { nodes: string[]; edges: string[] };
+      noteOn: (note: number, velocity?: number) => void;
+      noteOff: (note: number) => void;
+      getActiveNotes: () => number[];
     };
   }
 }

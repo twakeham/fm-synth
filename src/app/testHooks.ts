@@ -5,6 +5,7 @@ import {
   type EngineStats,
 } from '@/audio/engine';
 import type { Level } from '@/audio/analysis';
+import { noteBus } from '@/input/noteBus';
 import type { Graph } from '@/model/types';
 import { getActivePatchStore } from '@/state/patchStores';
 
@@ -24,6 +25,10 @@ export interface FmTestApi {
   getEngineStats: () => EngineStats;
   /** Node and edge ids live in the audio graph. */
   getEngineSnapshot: () => EngineSnapshot;
+  /** Plays notes through the NoteBus (velocity 0..1). */
+  noteOn: (note: number, velocity?: number) => void;
+  noteOff: (note: number) => void;
+  getActiveNotes: () => number[];
 }
 
 declare global {
@@ -49,5 +54,8 @@ export function installTestHooks(): void {
     },
     getEngineStats: () => audioEngine.getStats(),
     getEngineSnapshot: () => audioEngine.getSnapshot(),
+    noteOn: (note, velocity = 0.8) => noteBus.noteOn(note, velocity, 'test'),
+    noteOff: (note) => noteBus.noteOff(note, 'test'),
+    getActiveNotes: () => [...noteBus.getActiveNotes()].sort((a, b) => a - b),
   };
 }

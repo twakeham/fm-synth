@@ -158,6 +158,28 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
 - 🔊 ADSR timing (attack/decay/sustain/release within tolerance). Voice pitch matches the MIDI note. Two voices produce both frequencies.
 - 🌐 Click a piano key: sound plays at the expected pitch and stops after release. A chord gives 3 voices in the status bar. Voice stealing at the limit. A mocked MIDI device plays notes.
 
+Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview with a held note.
+
+### 4a — Monophonic keyboard ✅
+
+- `src/input/`:
+  - `notes.ts` holds the `NoteEvent` types and note maths.
+  - `noteBus.ts` is the `NoteBus` hub. It tracks held notes and exposes a stable snapshot for UIs.
+  - `monoStack.ts` is the last-note-priority stack with legato fallback.
+- **Keyboard / MIDI In audio:** `ConstantSourceNode`s for pitch, gate, velocity and aftertouch.
+  - Pitch starts at A4 (440 Hz). Transpose is in semitones.
+  - Releasing the top note returns to the previous held one, and the gate stays open.
+- **Engine:** handles can implement `onNote`. `AudioGraphRuntime.dispatchNote` delivers events, and `bindAudio` forwards NoteBus → engine.
+- **On-screen piano** in the bottom panel's Keyboard tab:
+  - 4 octaves plus a top C. Octave shift is persisted (`uiStore.keyboardOctave`).
+  - Click and drag to glide between keys. Velocity runs 0.25–1 by strike height.
+  - Enter or Space plays the focused key. Keys light up for notes from any source.
+  - Pressing a key resumes audio if it isn't running.
+- **Extras:** the "All notes off (panic)" command, and test hooks `noteOn`, `noteOff` and `getActiveNotes`.
+- 🧪 Note maths, NoteBus, mono stack, piano maths and component behaviour (press and release, Enter, octave limits, external highlight, release on unmount).
+- 🔊 Pitch follows notes, starting at A4. Legato fallback, transpose, gate open while held, velocity output.
+- 🌐 Hold, glide and release with silence. Octave shift changes range and pitch. Strike position sets velocity (more than 6 dB apart). Panic releases a stuck note.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.

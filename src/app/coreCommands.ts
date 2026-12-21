@@ -4,6 +4,7 @@ import {
   FolderOpen,
   Magnet,
   Map as MapIcon,
+  OctagonX,
   PanelBottom,
   PanelLeft,
   PanelRight,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { audioEngine } from '@/audio/engine';
 import { commandRegistry, type Command } from '@/commands/registry';
+import { noteBus } from '@/input/noteBus';
 import { nodeRegistry } from '@/nodes/registry';
 import { useUiStore } from '@/state/uiStore';
 import { useWorkspaceStore } from '@/state/workspaceStore';
@@ -36,6 +38,7 @@ export const CORE_COMMAND_IDS = {
   toggleSnapToGrid: 'editor:toggle-snap-to-grid',
   toggleMinimap: 'editor:toggle-minimap',
   toggleAudio: 'audio:toggle',
+  allNotesOff: 'audio:all-notes-off',
 } as const;
 
 export function getCoreCommands(): Command[] {
@@ -120,6 +123,12 @@ export function getCoreCommands(): Command[] {
       icon: Volume2,
       isEnabled: () => audioEngine.getState().status !== 'unsupported',
       run: () => void audioEngine.toggle(),
+    },
+    {
+      id: ids.allNotesOff,
+      name: 'All notes off (panic)',
+      icon: OctagonX,
+      run: () => noteBus.allNotesOff('panic'),
     },
     ...nodeRegistry.list().map((definition): Command => ({
       id: `nodes:add-${definition.type}`,

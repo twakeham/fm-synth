@@ -1,3 +1,4 @@
+import type { NoteEvent } from '@/input/notes';
 import type { ParamValue } from '@/model/types';
 
 /*
@@ -23,6 +24,8 @@ export interface AudioNodeHandle {
   onInputsChanged?: (connected: ReadonlySet<string>) => void;
   /** Optional per-channel analyser taps for visualisation (e.g. the Scope node). */
   analysers?: readonly AnalyserNode[];
+  /** Receives note events (e.g. the Keyboard node). */
+  onNote?: (event: NoteEvent) => void;
   dispose: () => void;
 }
 

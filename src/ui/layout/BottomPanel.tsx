@@ -6,6 +6,7 @@ import {
   useUiStore,
   type BottomPanelView,
 } from '@/state/uiStore';
+import { PianoKeyboard } from '@/ui/keyboard/PianoKeyboard';
 import { ScopePanel } from '@/ui/scope/ScopePanel';
 import { ResizeHandle } from './ResizeHandle';
 
@@ -69,11 +70,7 @@ export function BottomPanel() {
           </button>
         </div>
         <div className="bottom-panel-content" role="tabpanel" data-testid={`bottom-view-${view}`}>
-          {view === 'scope' ? (
-            <ScopePanel />
-          ) : (
-            <div className="empty-state">The on-screen keyboard will appear here.</div>
-          )}
+          {view === 'scope' ? <ScopePanel /> : <PianoKeyboard />}
         </div>
       </section>
     </>

@@ -1,3 +1,4 @@
+import type { NoteEvent } from '@/input/notes';
 import type { Graph } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import { levelOf, peakFrequency, type Level } from './analysis';
@@ -118,6 +119,11 @@ export class AudioEngine {
   /** The per-channel analyser taps of a live node (e.g. a Scope), if it has any. */
   getNodeAnalysers(nodeId: string): readonly AnalyserNode[] | null {
     return this.runtime?.getHandle(nodeId)?.analysers ?? null;
+  }
+
+  /** Plays a note event through the live graph (ignored until audio has started). */
+  handleNote(event: NoteEvent): void {
+    this.runtime?.dispatchNote(event);
   }
 
   getAnalyser(): AnalyserNode | null {

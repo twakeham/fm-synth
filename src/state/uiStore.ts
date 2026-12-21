@@ -39,8 +39,12 @@ export interface ScopePanelSettings {
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = { snapToGrid: true, showMinimap: true };
 export const DEFAULT_SCOPE_PANEL: ScopePanelSettings = { mode: 'scope', range: 1, windowMs: 10 };
 export const GRID_SIZE = 16;
+export const KEYBOARD_MIN_OCTAVE = 0;
+export const KEYBOARD_MAX_OCTAVE = 6;
+export const DEFAULT_KEYBOARD_OCTAVE = 3;
 
-type PersistedUiState = LayoutState & EditorPrefs & { scopePanel: ScopePanelSettings };
+type PersistedUiState = LayoutState &
+  EditorPrefs & { scopePanel: ScopePanelSettings; keyboardOctave: number };
 
 export interface UiState extends PersistedUiState {
   commandPaletteOpen: boolean;
@@ -57,6 +61,8 @@ export interface UiState extends PersistedUiState {
   /** Opens the bottom panel on the given view. */
   showBottomPanelView: (view: BottomPanelView) => void;
   setScopePanel: (settings: Partial<ScopePanelSettings>) => void;
+  /** Lowest octave shown on the on-screen piano (C<octave>), clamped. */
+  setKeyboardOctave: (octave: number) => void;
   setCommandPaletteOpen: (open: boolean) => void;
   resetLayout: () => void;
 }
@@ -88,6 +94,7 @@ export const useUiStore = create<UiState>()(
       ...DEFAULT_LAYOUT,
       ...DEFAULT_EDITOR_PREFS,
       scopePanel: DEFAULT_SCOPE_PANEL,
+      keyboardOctave: DEFAULT_KEYBOARD_OCTAVE,
       commandPaletteOpen: false,
       toggleLeftSidebar: () => set((s) => ({ leftSidebarOpen: !s.leftSidebarOpen })),
       toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
@@ -107,6 +114,13 @@ export const useUiStore = create<UiState>()(
       },
       showBottomPanelView: (view) => set({ bottomPanelOpen: true, bottomPanelView: view }),
       setScopePanel: (settings) => set((s) => ({ scopePanel: { ...s.scopePanel, ...settings } })),
+      setKeyboardOctave: (octave) =>
+        set({
+          keyboardOctave: Math.min(
+            KEYBOARD_MAX_OCTAVE,
+            Math.max(KEYBOARD_MIN_OCTAVE, Math.round(octave)),
+          ),
+        }),
       setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
       resetLayout: () => set({ ...DEFAULT_LAYOUT }),
     }),
@@ -126,6 +140,7 @@ export const useUiStore = create<UiState>()(
         snapToGrid: s.snapToGrid,
         showMinimap: s.showMinimap,
         scopePanel: s.scopePanel,
+        keyboardOctave: s.keyboardOctave,
       }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<PersistedUiState>;

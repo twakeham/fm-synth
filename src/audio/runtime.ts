@@ -1,3 +1,4 @@
+import type { NoteEvent } from '@/input/notes';
 import type { Graph, ParamValue } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import {
@@ -110,6 +111,11 @@ export class AudioGraphRuntime {
   clear(): void {
     this.apply(diffGraphs(this.current, EMPTY_COMPILED_GRAPH));
     this.current = EMPTY_COMPILED_GRAPH;
+  }
+
+  /** Delivers a note event to every live node that listens for notes. */
+  dispatchNote(event: NoteEvent): void {
+    for (const handle of this.nodes.values()) handle.onNote?.(event);
   }
 
   private addNode(node: CompiledNode): void {

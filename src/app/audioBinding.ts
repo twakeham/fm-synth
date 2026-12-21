@@ -1,6 +1,7 @@
 import { audioEngine, type AudioEngine } from '@/audio/engine';
 import { scopePreview, type ScopePreview } from '@/audio/preview';
 import { setLiveAnalyserLookup, setPreviewLookup } from '@/audio/probes';
+import { noteBus } from '@/input/noteBus';
 import type { Graph } from '@/model/types';
 import { useEngineStore } from '@/state/engineStore';
 import { getActivePatchStore } from '@/state/patchStores';
@@ -26,6 +27,7 @@ export function bindAudio(
   // Scopes read live analysers while audio runs, otherwise the offline preview.
   setLiveAnalyserLookup((nodeId) => (isRunning() ? engine.getNodeAnalysers(nodeId) : null));
   setPreviewLookup((nodeId) => preview.get(nodeId));
+  const offNotes = noteBus.subscribe((event) => engine.handleNote(event));
 
   const setGraph = (graph: Graph | null) => {
     engine.setGraph(graph);
@@ -66,6 +68,7 @@ export function bindAudio(
     offState();
     offPatch();
     offWorkspace();
+    offNotes();
     removeGestureListeners();
     setLiveAnalyserLookup(() => null);
     setPreviewLookup(() => null);
