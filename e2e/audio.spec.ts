@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { enableAudio, expectAudible, expectPeakNear, expectSilent } from './helpers/audio';
-import { addNode, dragWire, getGraph, handle, nodeId, openEditor } from './helpers/graph';
+import {
+  addNode,
+  dragNode,
+  dragWire,
+  getGraph,
+  handle,
+  nodeEl,
+  nodeId,
+  openEditor,
+} from './helpers/graph';
 
 test.beforeEach(async ({ page }) => {
   await openEditor(page);
@@ -72,4 +81,43 @@ test('audio can be paused and resumed', async ({ page }) => {
   await page.getByTestId('enable-audio').click();
   await expect(page.getByTestId('status-audio')).toContainText('Audio on');
   await expectPeakNear(page, 440);
+});
+
+test.describe('hot-patching', () => {
+  const stats = (page: Page) => page.evaluate(() => window.__fmTest!.getEngineStats());
+  const snapshot = (page: Page) => page.evaluate(() => window.__fmTest!.getEngineSnapshot());
+
+  test('dragging a node changes nothing in the audio graph', async ({ page }) => {
+    await enableAudio(page);
+    const { op } = await connectToneToOutput(page);
+    await expectAudible(page);
+    const before = await stats(page);
+
+    await dragNode(page, op, 64, 48);
+    await expect.poll(async () => (await stats(page)).syncs).toBeGreaterThan(before.syncs);
+    expect((await stats(page)).ops).toBe(before.ops);
+    await expectPeakNear(page, 440);
+  });
+
+  test('a knob edit is applied as a single param change', async ({ page }) => {
+    await enableAudio(page);
+    await connectToneToOutput(page);
+    await expectAudible(page);
+
+    await page.getByRole('slider', { name: 'Operator Level' }).focus();
+    await page.keyboard.press('PageDown');
+    await expect.poll(async () => (await stats(page)).lastOps).toEqual(['setParam']);
+    await expectAudible(page);
+  });
+
+  test('deleting a node tears down its audio', async ({ page }) => {
+    await enableAudio(page);
+    const { op, out } = await connectToneToOutput(page);
+    await expect.poll(async () => (await snapshot(page)).nodes.sort()).toEqual([op, out].sort());
+
+    await nodeEl(page, op).locator('.synth-node-header').click();
+    await page.keyboard.press('Delete');
+    await expect.poll(async () => await snapshot(page)).toEqual({ nodes: [out], edges: [] });
+    await expectSilent(page);
+  });
 });

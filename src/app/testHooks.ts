@@ -1,4 +1,9 @@
-import { audioEngine, type EngineState } from '@/audio/engine';
+import {
+  audioEngine,
+  type EngineSnapshot,
+  type EngineState,
+  type EngineStats,
+} from '@/audio/engine';
 import type { Level } from '@/audio/analysis';
 import type { Graph } from '@/model/types';
 import { getActivePatchStore } from '@/state/patchStores';
@@ -15,6 +20,10 @@ export interface FmTestApi {
   /** Dominant frequency (Hz) at the master bus, or null when silent. */
   getPeakFrequency: () => number | null;
   getSpectrum: () => number[] | null;
+  /** Hot-patching counters: total syncs/ops and the op kinds of the last non-empty sync. */
+  getEngineStats: () => EngineStats;
+  /** Node and edge ids live in the audio graph. */
+  getEngineSnapshot: () => EngineSnapshot;
 }
 
 declare global {
@@ -38,5 +47,7 @@ export function installTestHooks(): void {
       const spectrum = audioEngine.getSpectrum();
       return spectrum ? [...spectrum] : null;
     },
+    getEngineStats: () => audioEngine.getStats(),
+    getEngineSnapshot: () => audioEngine.getSnapshot(),
   };
 }

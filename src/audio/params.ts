@@ -14,7 +14,16 @@ export function smoothParam(
   // Holding (where supported) avoids a jump back to the last scheduled value.
   if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
   else param.cancelScheduledValues(now);
+  // setTargetAtTime starts from the current value; a linear ramp would start
+  // from the previous automation event, which may be long past (an audible jump).
   param.setTargetAtTime(value, now, timeConstant);
+}
+
+/** Fades an AudioParam to exactly 0 over about `duration` seconds without a click. */
+export function fadeOutParam(param: AudioParam, ctx: BaseAudioContext, duration: number): void {
+  smoothParam(param, 0, ctx, duration / 4);
+  // The exponential approach never reaches 0; land on it once the residual is ~0.03%.
+  param.setValueAtTime(0, ctx.currentTime + duration * 2);
 }
 
 export function numberParam(value: ParamValue | undefined, fallback: number): number {

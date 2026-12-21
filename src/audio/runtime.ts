@@ -1,93 +1,153 @@
-import { defaultParamValues } from '@/model/params';
-import type { Graph, GraphEdge, GraphNode, ParamValue } from '@/model/types';
+import type { Graph, ParamValue } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
+import {
+  EMPTY_COMPILED_GRAPH,
+  compileGraph,
+  type CompiledEdge,
+  type CompiledGraph,
+  type CompiledNode,
+} from './compiler';
+import { diffGraphs, type PatchOp } from './diff';
+import { fadeOutParam, smoothParam } from './params';
 import type { AudioNodeHandle } from './types';
 
-interface LiveNode {
-  type: string;
-  handle: AudioNodeHandle;
-}
-
 interface LiveEdge {
-  edge: GraphEdge;
+  edge: CompiledEdge;
   source: AudioNode;
-  /** Per-edge gain: carries the modulation `amount` and makes disconnection exact. */
+  /** Per-edge gain: carries the modulation `amount`, crossfades, and makes disconnection exact. */
   gain: GainNode;
 }
+
+export interface RuntimeOptions {
+  registry?: NodeRegistry;
+  /** Crossfade time (s) for connecting/disconnecting edges. 0 switches instantly. */
+  fadeTime?: number;
+}
+
+export const DEFAULT_FADE_TIME = 0.005;
+/** Extra wall-clock margin before tearing down faded-out audio nodes (fade lands at 2× fadeTime). */
+const TEARDOWN_MARGIN_MS = 30;
 
 const isAudioParam = (target: AudioNode | AudioParam): target is AudioParam =>
   'setValueAtTime' in target;
 
 /**
- * Owns the live Web Audio nodes for one graph. Works with any
- * BaseAudioContext, so DSP tests can drive it with an OfflineAudioContext.
+ * Owns the live Web Audio nodes for one graph and hot-patches them: each
+ * `update` compiles the graph, diffs it against what's live and applies only
+ * the differences. Works with any BaseAudioContext, so DSP tests can drive it
+ * with an OfflineAudioContext.
  */
 export class AudioGraphRuntime {
-  private readonly nodes = new Map<string, LiveNode>();
+  private readonly nodes = new Map<string, AudioNodeHandle>();
   private readonly edges = new Map<string, LiveEdge>();
   private readonly ctx: BaseAudioContext;
   private readonly destination: AudioNode;
   private readonly registry: NodeRegistry;
+  private readonly fadeTime: number;
+  private current: CompiledGraph = EMPTY_COMPILED_GRAPH;
 
-  constructor(
-    ctx: BaseAudioContext,
-    destination: AudioNode,
-    registry: NodeRegistry = nodeRegistry,
-  ) {
+  constructor(ctx: BaseAudioContext, destination: AudioNode, options: RuntimeOptions = {}) {
     this.ctx = ctx;
     this.destination = destination;
-    this.registry = registry;
+    this.registry = options.registry ?? nodeRegistry;
+    this.fadeTime = options.fadeTime ?? DEFAULT_FADE_TIME;
   }
 
-  get nodeCount(): number {
-    return this.nodes.size;
+  get nodeIds(): string[] {
+    return [...this.nodes.keys()];
   }
 
-  get edgeCount(): number {
-    return this.edges.size;
+  get edgeIds(): string[] {
+    return [...this.edges.keys()];
   }
 
-  hasNode(id: string): boolean {
-    return this.nodes.has(id);
+  getHandle(id: string): AudioNodeHandle | undefined {
+    return this.nodes.get(id);
   }
 
-  hasEdge(id: string): boolean {
-    return this.edges.has(id);
+  /** Brings the live audio graph in line with `graph`; returns the operations applied. */
+  update(graph: Graph): PatchOp[] {
+    const next = compileGraph(graph, this.registry);
+    const ops = diffGraphs(this.current, next);
+    this.apply(ops);
+    this.current = next;
+    return ops;
   }
 
-  /** Creates the node's audio; returns false for nodes without audio (e.g. comments). */
-  addNode(node: GraphNode): boolean {
-    if (this.nodes.has(node.id)) throw new Error(`Audio node "${node.id}" already exists`);
-    const definition = this.registry.get(node.type);
-    if (!definition?.createAudio) return false;
-    const params = { ...defaultParamValues(definition.params), ...node.params };
-    const handle = definition.createAudio({ ctx: this.ctx, destination: this.destination }, params);
-    this.nodes.set(node.id, { type: node.type, handle });
-    return true;
-  }
-
-  removeNode(id: string): void {
-    const live = this.nodes.get(id);
-    if (!live) return;
-    for (const [edgeId, edge] of this.edges) {
-      if (edge.edge.source.node === id || edge.edge.target.node === id) this.removeEdge(edgeId);
+  apply(ops: readonly PatchOp[]): void {
+    const inputsChanged = new Set<string>();
+    for (const op of ops) {
+      switch (op.op) {
+        case 'removeEdge': {
+          const target = this.edges.get(op.id)?.edge.target.node;
+          this.removeEdge(op.id);
+          if (target) inputsChanged.add(target);
+          break;
+        }
+        case 'removeNode':
+          this.removeNode(op.id);
+          inputsChanged.delete(op.id);
+          break;
+        case 'addNode':
+          this.addNode(op.node);
+          inputsChanged.add(op.node.id);
+          break;
+        case 'setParam':
+          this.setParam(op.nodeId, op.paramId, op.value);
+          break;
+        case 'addEdge':
+          if (this.addEdge(op.edge)) inputsChanged.add(op.edge.target.node);
+          break;
+        case 'setEdgeAmount':
+          this.setEdgeAmount(op.id, op.amount);
+          break;
+      }
     }
-    live.handle.dispose();
+    this.notifyInputs(inputsChanged);
+  }
+
+  /** Tears everything down. */
+  clear(): void {
+    this.apply(diffGraphs(this.current, EMPTY_COMPILED_GRAPH));
+    this.current = EMPTY_COMPILED_GRAPH;
+  }
+
+  private addNode(node: CompiledNode): void {
+    const definition = this.registry.get(node.type);
+    if (!definition?.createAudio) return;
+    const handle = definition.createAudio(
+      { ctx: this.ctx, destination: this.destination },
+      node.params,
+    );
+    this.nodes.set(node.id, handle);
+  }
+
+  private removeNode(id: string): void {
+    const handle = this.nodes.get(id);
+    if (!handle) return;
+    for (const [edgeId, live] of this.edges) {
+      if (live.edge.source.node === id || live.edge.target.node === id) this.removeEdge(edgeId);
+    }
     this.nodes.delete(id);
+    // Edges fade out first; dispose once they're silent.
+    this.afterFade(() => handle.dispose());
   }
 
-  setParam(nodeId: string, paramId: string, value: ParamValue): void {
-    this.nodes.get(nodeId)?.handle.setParam(paramId, value);
+  private setParam(nodeId: string, paramId: string, value: ParamValue): void {
+    this.nodes.get(nodeId)?.setParam(paramId, value);
   }
 
-  /** Connects an edge; returns false when either end has no audio port. */
-  addEdge(edge: GraphEdge): boolean {
-    if (this.edges.has(edge.id)) throw new Error(`Audio edge "${edge.id}" already exists`);
-    const source = this.nodes.get(edge.source.node)?.handle.outputs[edge.source.port];
-    const target = this.nodes.get(edge.target.node)?.handle.inputs[edge.target.port];
+  private addEdge(edge: CompiledEdge): boolean {
+    const source = this.nodes.get(edge.source.node)?.outputs[edge.source.port];
+    const target = this.nodes.get(edge.target.node)?.inputs[edge.target.port];
     if (!source || !target) return false;
 
-    const gain = new GainNode(this.ctx, { gain: edge.amount ?? 1 });
+    const gain = new GainNode(this.ctx, { gain: this.fadeTime > 0 ? 0 : edge.amount });
+    if (this.fadeTime > 0) {
+      const now = this.ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(edge.amount, now + this.fadeTime);
+    }
     source.connect(gain);
     if (isAudioParam(target)) gain.connect(target);
     else gain.connect(target);
@@ -95,18 +155,29 @@ export class AudioGraphRuntime {
     return true;
   }
 
-  removeEdge(id: string): void {
+  private removeEdge(id: string): void {
     const live = this.edges.get(id);
     if (!live) return;
-    live.source.disconnect(live.gain);
-    live.gain.disconnect();
     this.edges.delete(id);
+    const disconnect = () => {
+      live.source.disconnect(live.gain);
+      live.gain.disconnect();
+    };
+    if (this.fadeTime > 0) fadeOutParam(live.gain.gain, this.ctx, this.fadeTime);
+    this.afterFade(disconnect);
+  }
+
+  private setEdgeAmount(id: string, amount: number): void {
+    const live = this.edges.get(id);
+    if (!live) return;
+    live.edge = { ...live.edge, amount };
+    smoothParam(live.gain.gain, amount, this.ctx);
   }
 
   /** Tells nodes which of their inputs are connected (e.g. to drop a default pitch source). */
-  notifyInputs(nodeIds: Iterable<string> = this.nodes.keys()): void {
+  private notifyInputs(nodeIds: Iterable<string>): void {
     for (const id of nodeIds) {
-      const handle = this.nodes.get(id)?.handle;
+      const handle = this.nodes.get(id);
       if (!handle?.onInputsChanged) continue;
       const connected = new Set<string>();
       for (const { edge } of this.edges.values()) {
@@ -116,16 +187,8 @@ export class AudioGraphRuntime {
     }
   }
 
-  /** Naive full sync: tears everything down and rebuilds from the graph. */
-  rebuild(graph: Graph): void {
-    this.clear();
-    for (const node of graph.nodes) this.addNode(node);
-    for (const edge of graph.edges) this.addEdge(edge);
-    this.notifyInputs();
-  }
-
-  clear(): void {
-    for (const id of [...this.edges.keys()]) this.removeEdge(id);
-    for (const id of [...this.nodes.keys()]) this.removeNode(id);
+  private afterFade(fn: () => void): void {
+    if (this.fadeTime <= 0) fn();
+    else setTimeout(fn, this.fadeTime * 2000 + TEARDOWN_MARGIN_MS);
   }
 }

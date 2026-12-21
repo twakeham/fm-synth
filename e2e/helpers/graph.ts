@@ -23,6 +23,8 @@ declare global {
       getGraph: () => GraphLike | null;
       getLevel: () => { rmsDb: number; peakDb: number } | null;
       getPeakFrequency: () => number | null;
+      getEngineStats: () => { syncs: number; ops: number; lastOps: string[] };
+      getEngineSnapshot: () => { nodes: string[]; edges: string[] };
     };
   }
 }

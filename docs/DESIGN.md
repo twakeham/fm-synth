@@ -153,14 +153,15 @@ interface NodeDefinition<P extends Params = Params> {
   inputs: PortSpec[];
   outputs: PortSpec[];
   params: ParamSpec[]; // min/max/default/curve/unit/modulatable
-  createAudio?(ctx: BuildContext, params: P): AudioNodeHandle; // absent for comments
+  createAudio?(build: BuildContext, params: P): AudioNodeHandle; // absent for silent nodes (comments)
   Body?: React.FC<NodeBodyProps<P>>; // optional custom node UI
 }
 
 interface AudioNodeHandle {
-  inputs: Record<string, AudioNode | AudioParam>;
+  inputs: Record<string, AudioNode | AudioParam>; // port id → connection target
   outputs: Record<string, AudioNode>;
-  setParam(name: string, value: unknown, time: number): void;
+  setParam(id: string, value: ParamValue): void; // smooths numeric changes
+  onInputsChanged?(connected: ReadonlySet<string>): void; // e.g. drop a default pitch source
   dispose(): void;
 }
 ```
@@ -214,10 +215,13 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 
 ### 6.2 Hot-patching rules
 
-- **Param change:** `AudioParam.setTargetAtTime(value, now, 0.01)`. This smooths changes and avoids clicks.
-- **Add/remove node or edge:** build or dispose the node in every instance, then crossfade new connections over about 5 ms with a temporary GainNode ramp.
+- **Param change:** `smoothParam` cancels and holds the current value, then calls `setTargetAtTime(value, now, 0.01)`. This smooths changes and avoids clicks.
+- **Add/remove node or edge:** every edge has its own GainNode, which also carries the modulation `amount`.
+  - New edges fade in with a 5 ms linear ramp, anchored with `setValueAtTime(0, now)`.
+  - Removed edges fade out with `setTargetAtTime`, then land on exactly 0, and the nodes are disconnected and disposed afterwards.
+  - Never `linearRampToValueAtTime` from an old automation state: the ramp starts at the _previous event's_ time, which produces an instant jump. A DSP test guards against this.
 - **Domain change or voice-count change:** rebuild only the affected nodes. Ringing voices are released first.
-- Structural ops are batched per animation frame so dragging doesn't thrash the engine.
+- Structural ops are batched per animation frame so dragging doesn't thrash the engine. Compiled graphs exclude positions, so dragging produces no ops at all.
 
 ### 6.3 Voices & NoteBus
 
@@ -241,16 +245,18 @@ type NoteEvent =
 
 ### 6.5 Test hooks
 
-In test mode (`?test=1` or `import.meta.env.MODE === 'test'`), the engine exposes `window.__fmTest`:
+In test mode (`?test` in the URL, or `import.meta.env.MODE === 'test'`), the app exposes `window.__fmTest` (`src/app/testHooks.ts`):
 
+- `getGraph()` returns the active patch's model graph.
+- `getAudioState()` returns the engine status and sample rate.
 - `getLevel()` returns RMS and peak dB at the master bus.
-- `getPeakFrequency()` returns the dominant frequency from an FFT on an analyser tap.
+- `getPeakFrequency()` returns the dominant frequency from an FFT on an analyser tap (interpolated between bins).
 - `getSpectrum()`
-- `getVoiceCount()`
-- `getGraphSnapshot()`
-- `noteOn(n, v)` / `noteOff(n)`
+- `getEngineStats()` returns sync and op counters, plus the op kinds of the last sync that changed something.
+- `getEngineSnapshot()` returns the node and edge ids live in the audio graph.
+- _(Phase 4)_ `getVoiceCount()`, `noteOn(n, v)` / `noteOff(n)`
 
-e2e tests use these to check behaviour instead of pixels.
+e2e tests use these to check behaviour instead of pixels. Playwright runs Chromium with `--mute-audio`: audio is still rendered and analysed, but nothing plays out loud.
 
 ## 7. UI / UX
 
@@ -332,7 +338,7 @@ CSS custom properties mirror Obsidian's dark theme variable names:
 | ------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Unit               | Vitest (jsdom)                                                                  | Model ops, connection validation, cycle detection, flattening, domain resolution, differ ops, migrations, voice allocator, NoteBus, stores, undo/redo |
 | Component          | Vitest + React Testing Library                                                  | Knobs, inspector, palette, command palette, tabs, sidebars                                                                                            |
-| Engine integration | Vitest + `standardized-audio-context-mock`                                      | Builder/patcher wiring correctness (which nodes are created and connected, param scheduling)                                                          |
+| Engine integration | Vitest browser mode + real `OfflineAudioContext` (`*.dsp.test.ts`)              | Runtime wiring and hot-patching verified by rendered output; mid-render changes via `OfflineAudioContext.suspend()`                                   |
 | DSP                | Vitest browser mode (Playwright provider, Chromium) using `OfflineAudioContext` | Rendered output: operator frequency, FM sideband positions vs. index, ADSR timing, filter response, worklet correctness, no NaN/denormals             |
 | E2E                | Playwright (Chromium)                                                           | User flows via the real UI + `window.__fmTest` audio assertions                                                                                       |
 

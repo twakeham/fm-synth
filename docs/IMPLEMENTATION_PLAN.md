@@ -75,16 +75,39 @@ Legend: 🧪 = unit/component, 🔊 = DSP (OfflineAudioContext), 🌐 = e2e (Pla
 
 ## Phase 3 — Audio engine core (monophonic, globals only)
 
-- AudioContext lifecycle and the "enable audio" banner. Worklet module loader.
-- Compiler pipeline v1: validate → (trivial) domains → diff → patch.
-- Audio factories: Operator (native oscillator, fixed Hz mode), Gain, Mixer, Constant, Output (master and limiter).
-- Per-edge modulation `amount` GainNodes. Param modulation sockets.
-- Hot-patching: param smoothing, incremental add/remove/connect, frame batching.
-- `window.__fmTest` hooks (level, peak frequency, spectrum, graph snapshot).
-- Status bar shows audio state and sample rate.
-- 🧪 Differ op generation (add/remove/param/connect), builder wiring with the AudioContext mock.
-- 🔊 Operator at 440 Hz produces its peak at 440 Hz. Gain scales the level. Mixer sums correctly.
-- 🌐 Enable audio, build osc → output, and hear 440 Hz via `__fmTest`. Change frequency live and the peak follows. Deleting the edge brings the level to silence.
+Built incrementally: a simple tone first, then the audio core behind it, then nodes one at a time.
+
+### 3a — Simple tone ✅
+
+- AudioContext lifecycle (created on the first click or keypress) and the "enable audio" banner. Status bar shows audio state and sample rate. Ribbon button and command toggle audio.
+- Audio factories for Operator and Output (master volume and limiter).
+  - Operator ratio mode multiplies the pitch input. When nothing is connected to pitch, it uses a 440 Hz reference.
+  - Fixed mode, detune, waveform and level all produce sound.
+- `window.__fmTest` hooks: level, peak frequency, spectrum.
+- 🔊 Operator frequency (ratio, fixed, detune), level and volume scaling, square-wave harmonics, silence when unconnected, edge amount.
+- 🌐 Banner, then enable, then Operator → Output plays 440 Hz. Changing ratio or frequency live moves the peak. Deleting the edge gives silence. Pause and resume.
+
+### 3b — Audio core ✅
+
+- Pipeline: `compileGraph` → `diffGraphs` → `AudioGraphRuntime.apply`, all in `src/audio/`.
+  - **Compile:** keeps nodes with audio and type-valid edges, and drops view data such as positions.
+  - **Diff:** produces ordered ops: `removeEdge`, `removeNode`, `addNode`, `setParam`, `addEdge`, `setEdgeAmount`.
+- Per-edge `GainNode` carries the modulation `amount`. New connections fade in over 5 ms; removed connections fade out, and the audio nodes are disposed afterwards.
+- Param smoothing uses `setTargetAtTime` (τ = 10 ms). Engine syncs are batched to one per animation frame.
+- More `window.__fmTest` hooks: engine stats (syncs, ops, last op kinds) and a snapshot of live nodes and edges.
+- 🧪 Compile filtering and diff op generation, including ordering and node-type changes.
+- 🔊 Hot-patching mid-render through `OfflineAudioContext.suspend()`:
+  - param change in place, with the same node instance kept
+  - connect and disconnect live
+  - node removal and amount change
+  - no click on disconnect: per-sample step stays below 0.07, versus above 0.1 for a hard cut
+- 🌐 Dragging a node produces zero audio ops. A knob edit becomes one `setParam`. Deleting a node tears down its audio.
+
+> Testing note: engine wiring is verified with real `OfflineAudioContext` renders in Chromium rather than `standardized-audio-context-mock`. Real renders check actual sound, not just which nodes were connected.
+
+### 3c — Nodes, added incrementally
+
+- Gain, Mixer, Constant first, then the rest as their phases need them. Each node ships with its audio factory, a 🔊 DSP test and coverage in an e2e flow.
 
 ## Phase 4 — Note input & polyphony
 

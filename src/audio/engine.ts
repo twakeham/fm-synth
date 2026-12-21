@@ -1,6 +1,7 @@
 import type { Graph } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import { levelOf, peakFrequency, type Level } from './analysis';
+import type { PatchOp } from './diff';
 import { AudioGraphRuntime } from './runtime';
 
 export type AudioStatus = 'off' | 'running' | 'suspended' | 'unsupported' | 'error';
@@ -16,28 +17,52 @@ export const ANALYSER_FFT_SIZE = 8192;
 export interface AudioEngineOptions {
   registry?: NodeRegistry;
   createContext?: () => AudioContext;
+  /** Defers graph syncs; defaults to the next animation frame so bursts of edits batch. */
+  schedule?: (callback: () => void) => void;
+}
+
+/** Counters for verifying hot-patching behaviour (exposed to e2e tests). */
+export interface EngineStats {
+  syncs: number;
+  ops: number;
+  lastOps: PatchOp['op'][];
+}
+
+export interface EngineSnapshot {
+  nodes: string[];
+  edges: string[];
 }
 
 const isSupported = () => typeof AudioContext !== 'undefined';
 
+const nextFrame = (callback: () => void) => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => callback());
+  else setTimeout(callback, 0);
+};
+
 /**
- * Owns the AudioContext lifecycle and drives an AudioGraphRuntime from the
- * active patch graph. Signal chain: Output node → master bus → analyser → speakers.
+ * Owns the AudioContext lifecycle and hot-patches an AudioGraphRuntime from
+ * the active patch graph, at most once per animation frame.
+ * Signal chain: Output node → master bus → analyser → speakers.
  */
 export class AudioEngine {
   private context: AudioContext | null = null;
   private runtime: AudioGraphRuntime | null = null;
   private analyser: AnalyserNode | null = null;
   private graph: Graph | null = null;
+  private syncScheduled = false;
   private state: EngineState;
+  private stats: EngineStats = { syncs: 0, ops: 0, lastOps: [] };
   private readonly listeners = new Set<(state: EngineState) => void>();
   private readonly registry: NodeRegistry;
   private readonly createContext: () => AudioContext;
+  private readonly schedule: (callback: () => void) => void;
 
   constructor(options: AudioEngineOptions = {}) {
     this.registry = options.registry ?? nodeRegistry;
     this.createContext =
       options.createContext ?? (() => new AudioContext({ latencyHint: 'interactive' }));
+    this.schedule = options.schedule ?? nextFrame;
     this.state = { status: isSupported() ? 'off' : 'unsupported', sampleRate: null, error: null };
   }
 
@@ -78,7 +103,16 @@ export class AudioEngine {
 
   setGraph(graph: Graph | null): void {
     this.graph = graph;
-    this.sync();
+    this.requestSync();
+  }
+
+  getStats(): EngineStats {
+    return this.stats;
+  }
+
+  /** Ids of the nodes and edges currently live in the audio graph. */
+  getSnapshot(): EngineSnapshot {
+    return { nodes: this.runtime?.nodeIds ?? [], edges: this.runtime?.edgeIds ?? [] };
   }
 
   getAnalyser(): AnalyserNode | null {
@@ -124,12 +158,27 @@ export class AudioEngine {
     ctx.addEventListener('statechange', () => this.updateStatus());
     this.context = ctx;
     this.analyser = analyser;
-    this.runtime = new AudioGraphRuntime(ctx, masterBus, this.registry);
+    this.runtime = new AudioGraphRuntime(ctx, masterBus, { registry: this.registry });
     this.sync();
   }
 
+  private requestSync(): void {
+    if (!this.runtime || this.syncScheduled) return;
+    this.syncScheduled = true;
+    this.schedule(() => {
+      this.syncScheduled = false;
+      this.sync();
+    });
+  }
+
   private sync(): void {
-    this.runtime?.rebuild(this.graph ?? { nodes: [], edges: [] });
+    if (!this.runtime) return;
+    const ops = this.runtime.update(this.graph ?? { nodes: [], edges: [] });
+    this.stats = {
+      syncs: this.stats.syncs + 1,
+      ops: this.stats.ops + ops.length,
+      lastOps: ops.length ? ops.map((o) => o.op) : this.stats.lastOps,
+    };
   }
 
   private updateStatus(): void {
