@@ -107,7 +107,16 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
 
 ### 3c — Nodes, added incrementally
 
-- Gain, Mixer, Constant first, then the rest as their phases need them. Each node ships with its audio factory, a 🔊 DSP test and coverage in an e2e flow.
+- Each node ships with its audio factory, a 🔊 DSP test and coverage in an e2e flow.
+- **Scope / Spectrum ✅** (pulled forward from Phase 6 so signals can be seen while building):
+  - Pass-through `AnalyserNode` tap (fftSize 8192).
+  - The node body draws a live canvas: a zero-crossing-triggered waveform with an adjustable time window, or a log-frequency spectrum (20 Hz–20 kHz, −100 to 0 dB).
+  - Drawing runs on requestAnimationFrame and pauses when the scope is off-screen. It works even when the scope's output isn't connected to anything.
+  - Node definitions gained `Body` (custom node UI) and `width`.
+  - Node UIs read analysers through `audio/probes.ts`, which avoids an import cycle between the registry and the engine.
+  - 🧪 Trigger, waveform and spectrum mapping. 🔊 Audio passes through unchanged and the analyser receives it. 🌐 A scope that isn't connected to the output still shows a signal. Audio passes through to the output. Spectrum mode works. The signal indicator turns off when the input is disconnected. Trace pixels are drawn.
+- **Editor fix:** nodes added by click now prefer free spots inside the visible area. If none fits, the canvas pans just far enough to show the new node.
+- Next: Gain, Mixer, Constant, then the rest as their phases need them. The larger inspector view of the scope arrives with the inspector in Phase 6.
 
 ## Phase 4 — Note input & polyphony
 

@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
+import type { ComponentType } from 'react';
 import type { AudioFactory } from '@/audio/types';
-import type { Domain, ParamSpec, PortSpec } from '@/model/types';
+import type { Domain, GraphNode, ParamSpec, PortSpec } from '@/model/types';
 
 export type NodeCategory =
   'io' | 'source' | 'modulator' | 'processor' | 'effect' | 'utility' | 'structure';
@@ -37,6 +38,15 @@ export interface NodeDefinition {
   singleton?: boolean;
   /** Which canvas component renders the node. Defaults to `synth`. */
   view?: 'synth' | 'comment';
+  /** Node card width in px (default 200). */
+  width?: number;
+  /** Extra UI rendered below the params, e.g. the scope display. */
+  Body?: ComponentType<NodeBodyProps>;
   defaultData?: () => Record<string, unknown>;
   createAudio?: AudioFactory;
+}
+
+export interface NodeBodyProps {
+  nodeId: string;
+  node: GraphNode;
 }

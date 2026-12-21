@@ -1,0 +1,22 @@
+.scope-body {
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.scope-canvas {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  cursor: default;
+}
+
+.scope-axis {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 1px 0;
+  color: var(--text-faint);
+  font-family: var(--font-monospace);
+  font-size: 9px;
+}

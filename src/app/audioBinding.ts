@@ -1,4 +1,5 @@
 import { audioEngine, type AudioEngine } from '@/audio/engine';
+import { setAnalyserLookup } from '@/audio/probes';
 import { useEngineStore } from '@/state/engineStore';
 import { getActivePatchStore } from '@/state/patchStores';
 import { useWorkspaceStore } from '@/state/workspaceStore';
@@ -11,6 +12,7 @@ import { useWorkspaceStore } from '@/state/workspaceStore';
 export function bindAudio(engine: AudioEngine = audioEngine): () => void {
   useEngineStore.setState(engine.getState());
   const offState = engine.subscribe((state) => useEngineStore.setState(state));
+  setAnalyserLookup((nodeId) => engine.getNodeAnalyser(nodeId));
 
   let offPatch = () => {};
   const attachActivePatch = () => {
@@ -47,5 +49,6 @@ export function bindAudio(engine: AudioEngine = audioEngine): () => void {
     offPatch();
     offWorkspace();
     removeGestureListeners();
+    setAnalyserLookup(() => null);
   };
 }

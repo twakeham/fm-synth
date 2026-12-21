@@ -11,6 +11,7 @@
   "src/state/": ["e2e/shell.spec.ts", "e2e/editor.spec.ts", "e2e/audio.spec.ts"],
   "src/model/": ["e2e/editor.spec.ts"],
   "src/nodes/": ["e2e/editor.spec.ts", "e2e/audio.spec.ts"],
+  "src/nodes/scope/": ["e2e/scope.spec.ts"],
   "src/audio/": ["e2e/audio.spec.ts"],
   "src/ui/audio/": ["e2e/audio.spec.ts"],
   "src/ui/graph/": ["e2e/editor.spec.ts"],

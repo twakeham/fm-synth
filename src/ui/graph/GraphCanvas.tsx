@@ -23,7 +23,13 @@ import { CommentNode } from './CommentNode';
 import { ConnectionLine } from './ConnectionLine';
 import { NODE_DRAG_MIME, setEditorApi } from './editorBridge';
 import { connectionToRequest, type SynthFlowNode, type TypedFlowEdge } from './flowAdapter';
-import { NODE_WIDTH, estimateNodeSize, findFreePosition, snapPosition } from './geometry';
+import {
+  NODE_WIDTH,
+  estimateNodeSize,
+  findFreePosition,
+  scrollIntoView,
+  snapPosition,
+} from './geometry';
 import { SynthNode } from './SynthNode';
 import { TypedEdge } from './TypedEdge';
 import { useFlowElements } from './useFlowElements';
@@ -44,7 +50,10 @@ function FlowEditor() {
   const showMinimap = useUiStore((s) => s.showMinimap);
   const toggleSnapToGrid = useUiStore((s) => s.toggleSnapToGrid);
   const toggleMinimap = useUiStore((s) => s.toggleMinimap);
-  const { screenToFlowPosition, getNodes } = useReactFlow<SynthFlowNode, TypedFlowEdge>();
+  const { screenToFlowPosition, getNodes, getViewport, setViewport } = useReactFlow<
+    SynthFlowNode,
+    TypedFlowEdge
+  >();
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const placeNode = useCallback(
@@ -63,22 +72,40 @@ function FlowEditor() {
         const definition = nodeRegistry.get(type);
         const rect = wrapperRef.current?.getBoundingClientRect();
         if (!definition || !rect) return placeNode(type, { x: 0, y: 0 });
-        const center = screenToFlowPosition({
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-        });
+        const topLeft = screenToFlowPosition({ x: rect.left, y: rect.top });
+        const bottomRight = screenToFlowPosition({ x: rect.right, y: rect.bottom });
+        const visible = {
+          ...topLeft,
+          width: bottomRight.x - topLeft.x,
+          height: bottomRight.y - topLeft.y,
+        };
         const size = estimateNodeSize(definition);
         const obstacles = getNodes().map((n) => ({
           ...n.position,
           width: n.measured?.width ?? NODE_WIDTH,
           height: n.measured?.height ?? NODE_WIDTH,
         }));
-        const desired = { x: center.x - size.width / 2, y: center.y - size.height / 2 };
-        return placeNode(type, findFreePosition(desired, size, obstacles));
+        const desired = {
+          x: visible.x + (visible.width - size.width) / 2,
+          y: visible.y + (visible.height - size.height) / 2,
+        };
+        const position = findFreePosition(desired, size, obstacles, { bounds: visible });
+        const result = placeNode(type, position);
+        // No free spot in view: pan just enough to bring the new node fully into view.
+        const shift = scrollIntoView(visible, { ...position, ...size }, GRID_SIZE);
+        if (result.ok && (shift.x !== 0 || shift.y !== 0)) {
+          const viewport = getViewport();
+          void setViewport({
+            x: viewport.x + shift.x * viewport.zoom,
+            y: viewport.y + shift.y * viewport.zoom,
+            zoom: viewport.zoom,
+          });
+        }
+        return result;
       },
     });
     return () => setEditorApi(null);
-  }, [getNodes, placeNode, screenToFlowPosition]);
+  }, [getNodes, getViewport, placeNode, screenToFlowPosition, setViewport]);
 
   const isValidConnection = useCallback(
     (connection: Connection | Edge) => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { nodeRegistry } from '@/nodes/registry';
-import { estimateNodeSize, findFreePosition, rectsOverlap, snapPosition } from './geometry';
+import {
+  estimateNodeSize,
+  findFreePosition,
+  rectContains,
+  rectsOverlap,
+  scrollIntoView,
+  snapPosition,
+} from './geometry';
 
 describe('geometry', () => {
   it('snaps positions to the grid only when enabled', () => {
@@ -22,6 +29,44 @@ describe('geometry', () => {
     });
   });
 
+  it('prefers free spots inside the bounds, falling back to any free spot', () => {
+    const size = { width: 100, height: 100 };
+    const blocker = { x: 0, y: 0, width: 100, height: 100 };
+    const bounds = { x: -200, y: 0, width: 300, height: 100 };
+    const inside = findFreePosition({ x: 0, y: 0 }, size, [blocker], {
+      step: 32,
+      margin: 0,
+      bounds,
+    });
+    expect(rectContains(bounds, { ...inside, ...size })).toBe(true);
+
+    const tiny = { x: 0, y: 0, width: 50, height: 50 };
+    const outside = findFreePosition({ x: 0, y: 0 }, size, [blocker], {
+      step: 32,
+      margin: 0,
+      bounds: tiny,
+    });
+    expect(rectsOverlap({ ...outside, ...size }, blocker)).toBe(false);
+  });
+
+  it('checks containment with a margin', () => {
+    const container = { x: 0, y: 0, width: 100, height: 100 };
+    expect(rectContains(container, { x: 10, y: 10, width: 80, height: 80 }, 10)).toBe(true);
+    expect(rectContains(container, { x: 5, y: 10, width: 80, height: 80 }, 10)).toBe(false);
+  });
+
+  it('computes the minimal shift to scroll a rect into view', () => {
+    const view = { x: 0, y: 0, width: 100, height: 100 };
+    expect(scrollIntoView(view, { x: 10, y: 10, width: 20, height: 20 })).toEqual({ x: 0, y: 0 });
+    expect(scrollIntoView(view, { x: 90, y: -5, width: 20, height: 20 })).toEqual({ x: -10, y: 5 });
+    expect(scrollIntoView(view, { x: 90, y: 0, width: 20, height: 20 }, 5)).toEqual({
+      x: -15,
+      y: 5,
+    });
+    // Too tall to fit: align its top edge.
+    expect(scrollIntoView(view, { x: 0, y: 50, width: 10, height: 300 })).toEqual({ x: 0, y: -50 });
+  });
+
   it('finds the nearest non-overlapping position', () => {
     const obstacle = { x: 0, y: 0, width: 200, height: 200 };
     const size = { width: 200, height: 200 };
@@ -36,5 +81,8 @@ describe('geometry', () => {
     const operator = estimateNodeSize(nodeRegistry.get('operator')!);
     expect(operator.height).toBeGreaterThan(gain.height);
     expect(estimateNodeSize(nodeRegistry.get('comment')!).width).toBe(220);
+    const scope = estimateNodeSize(nodeRegistry.get('scope')!);
+    expect(scope.width).toBe(280);
+    expect(scope.height).toBeGreaterThan(estimateNodeSize(nodeRegistry.get('gain')!).height + 100);
   });
 });

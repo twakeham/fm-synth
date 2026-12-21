@@ -21,6 +21,8 @@ export interface AudioNodeHandle {
   setParam: (id: string, value: ParamValue) => void;
   /** Called after connections change with the set of input ports that have edges. */
   onInputsChanged?: (connected: ReadonlySet<string>) => void;
+  /** Optional analyser tap for visualisation (e.g. the Scope node). */
+  analyser?: AnalyserNode;
   dispose: () => void;
 }
 

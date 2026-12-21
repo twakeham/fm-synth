@@ -60,12 +60,14 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
   }
 
   const Icon = definition.icon;
+  const Body = definition.Body;
   const title = node.label ?? definition.label;
   const portRows = Math.max(definition.inputs.length, definition.outputs.length);
 
   return (
     <div
-      className={`synth-node category-${definition.category}${selected ? ' is-selected' : ''}`}
+      className={`synth-node category-${definition.category} type-${node.type}${selected ? ' is-selected' : ''}`}
+      style={definition.width ? { width: definition.width } : undefined}
       data-testid={`node-${node.type}`}
       data-node-id={id}
     >
@@ -135,6 +137,8 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
           ))}
         </div>
       )}
+
+      {Body && <Body nodeId={id} node={node} />}
     </div>
   );
 });
