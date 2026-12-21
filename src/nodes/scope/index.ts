@@ -44,5 +44,6 @@ export const scopeNode: NodeDefinition = {
     }),
   ],
   Body: ScopeBody,
+  bodyLabel: 'scope display',
   createAudio: createScopeAudio,
 };

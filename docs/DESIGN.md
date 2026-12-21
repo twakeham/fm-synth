@@ -157,7 +157,8 @@ interface NodeDefinition<P extends Params = Params> {
   outputs: PortSpec[];
   params: ParamSpec[]; // min/max/default/curve/unit/modulatable
   createAudio?(build: BuildContext, params: P): AudioNodeHandle; // absent for silent nodes (comments)
-  Body?: React.FC<NodeBodyProps<P>>; // optional custom node UI
+  Body?: React.FC<NodeBodyProps<P>>; // optional custom node UI; hideable from the node header
+  bodyLabel?: string; // names the Body in its show/hide toggle, e.g. "envelope graph"
 }
 
 interface AudioNodeHandle {

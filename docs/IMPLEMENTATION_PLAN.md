@@ -202,6 +202,24 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony, 4d Web MIDI and preview
 - 🔊 The real worklet in Chromium: ADSR shape, silence before a note, velocity when connected or ignored, socket modulation of sustain.
 - 🌐 Keyboard → ADSR → VCA in the production build: the held note sits at the sustain level, then goes silent after release. This also proves worklets load from the built assets.
 
+### Node displays: hideable, and an editable envelope graph ✅
+
+- **Hide/show toggle:** any node with a `Body` (Scope display, envelope graph) has a chevron in its header that hides or shows it.
+  - The state is saved per node as `node.data.bodyHidden`, so it's stored with the patch.
+  - A hidden body unmounts, so a hidden scope stops drawing. The bottom-panel Scope tab is unaffected.
+- **Envelope graph** (`EnvelopeBody`, with geometry in `graph.ts`):
+  - Each timed segment has its own slot. Its width follows the knob's exponential mapping, so 1 ms and 10 s are both usable.
+  - Segment shapes match the worklet's Exp or Linear curves.
+  - Handles:
+    - **Attack** sets the attack time.
+    - **Decay/Sustain** sets decay horizontally and sustain vertically.
+    - **Release** sets the release time.
+  - Drags are incremental, so Shift (fine control) can be pressed mid-drag. Pressing Shift before the drag starts hands the pointer to React Flow's selection box.
+  - Double-click resets a handle's params. A readout shows values while hovering or dragging.
+  - The envelope param specs now live in `envelope/params.ts`, shared by the definition and the graph.
+- 🧪 Layout ordering and bounds, handle positions, curve paths, pointer-tracking drags, sustain from vertical drags, clamping, fine factor, reset values.
+- 🌐 Attack and release drags, decay/sustain drag, Shift fine drag, double-click reset, readout, no node movement while dragging, redraw on knob or curve change, and the hide/show toggles for scope and envelope.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.

@@ -1,4 +1,5 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { isModulatable } from '@/model/params';
 import type { ParamSpec, ParamValue, PortSpec } from '@/model/types';
@@ -76,6 +77,8 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
   const Body = definition.Body;
   const title = node.label ?? definition.label;
   const portRows = Math.max(definition.inputs.length, definition.outputs.length);
+  const bodyHidden = node.data?.['bodyHidden'] === true;
+  const bodyLabel = definition.bodyLabel ?? 'display';
 
   return (
     <div
@@ -87,6 +90,23 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
       <div className="synth-node-header">
         <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
         <span className="synth-node-title">{title}</span>
+        {Body && (
+          <button
+            type="button"
+            className="node-body-toggle nodrag"
+            aria-label={`${bodyHidden ? 'Show' : 'Hide'} ${bodyLabel}`}
+            aria-expanded={!bodyHidden}
+            title={`${bodyHidden ? 'Show' : 'Hide'} ${bodyLabel}`}
+            data-testid="node-body-toggle"
+            onClick={() => store.getState().setNodeData(id, { bodyHidden: !bodyHidden })}
+          >
+            {bodyHidden ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <ChevronUp size={14} aria-hidden="true" />
+            )}
+          </button>
+        )}
       </div>
 
       {portRows > 0 && (
@@ -151,7 +171,7 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
         </div>
       )}
 
-      {Body && <Body nodeId={id} node={node} connectedInputs={connectedInputs} />}
+      {Body && !bodyHidden && <Body nodeId={id} node={node} connectedInputs={connectedInputs} />}
     </div>
   );
 });

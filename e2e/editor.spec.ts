@@ -141,10 +141,10 @@ test.describe('connections', () => {
 test.describe('deleting', () => {
   test('deletes a selected edge and then a selected node with the keyboard', async ({ page }) => {
     const op = await addNode(page, 'operator');
-    const env = await addNode(page, 'envelope');
+    const mod = await addNode(page, 'constant');
     const out = await nodeId(page, 'output');
     await dragWire(page, handle(page, op, 'out', 'source'), handle(page, out, 'in', 'target'));
-    await dragWire(page, handle(page, env, 'out', 'source'), handle(page, op, 'level', 'target'));
+    await dragWire(page, handle(page, mod, 'out', 'source'), handle(page, op, 'level', 'target'));
     const [audioEdge] = (await getGraph(page)).edges;
 
     await page
@@ -158,7 +158,7 @@ test.describe('deleting', () => {
     await page.keyboard.press('Backspace');
     await expect(nodeEl(page, op)).toHaveCount(0);
     expect(await getGraph(page)).toMatchObject({ edges: [] });
-    expect(await nodeIds(page, 'envelope')).toEqual([env]);
+    expect(await nodeIds(page, 'constant')).toEqual([mod]);
   });
 });
 

@@ -170,3 +170,19 @@ test.describe('range and clipping', () => {
     await expect(canvas).toHaveAttribute('data-signal', 'true');
   });
 });
+
+test('the scope display can be hidden and shown from the node header', async ({ page }) => {
+  const scope = await addNode(page, 'scope');
+  const node = nodeEl(page, scope);
+  const fullHeight = (await node.boundingBox())!.height;
+
+  await node.getByRole('button', { name: 'Hide scope display' }).click();
+  await expect(scopeCanvas(page, scope)).toHaveCount(0);
+  await expect(node.getByTestId('node-body-toggle')).toHaveAttribute('aria-expanded', 'false');
+  expect((await node.boundingBox())!.height).toBeLessThan(fullHeight - 80);
+  const saved = (await getGraph(page)).nodes.find((n) => n.id === scope);
+  expect(saved?.data).toMatchObject({ bodyHidden: true });
+
+  await node.getByRole('button', { name: 'Show scope display' }).click();
+  await expect(scopeCanvas(page, scope)).toBeVisible();
+});

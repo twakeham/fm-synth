@@ -1,0 +1,65 @@
+.envelope-body {
+  padding: 6px 10px 6px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.envelope-graph {
+  display: block;
+  overflow: visible;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  touch-action: none;
+}
+
+.envelope-fill {
+  fill: color-mix(in srgb, var(--port-control, #2ec4b6) 14%, transparent);
+  stroke: none;
+}
+
+.envelope-line {
+  fill: none;
+  stroke: var(--port-control, #2ec4b6);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.envelope-sustain-guide {
+  stroke: var(--text-faint);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+}
+
+.envelope-handle {
+  cursor: grab;
+}
+
+.envelope-handle:active {
+  cursor: grabbing;
+}
+
+.envelope-handle-hit {
+  fill: transparent;
+}
+
+.envelope-handle-dot {
+  fill: var(--background-primary);
+  stroke: var(--port-control, #2ec4b6);
+  stroke-width: 1.5;
+  transition: r 80ms ease;
+}
+
+.envelope-handle.is-active .envelope-handle-dot {
+  r: 5;
+  fill: var(--port-control, #2ec4b6);
+}
+
+.envelope-readout {
+  padding-top: 3px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

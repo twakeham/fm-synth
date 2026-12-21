@@ -40,8 +40,10 @@ export interface NodeDefinition {
   view?: 'synth' | 'comment';
   /** Node card width in px (default 200). */
   width?: number;
-  /** Extra UI rendered below the params, e.g. the scope display. */
+  /** Extra UI rendered below the params, e.g. the scope display. Hideable from the header. */
   Body?: ComponentType<NodeBodyProps>;
+  /** Name of the `Body` in its show/hide toggle (default "display"). */
+  bodyLabel?: string;
   defaultData?: () => Record<string, unknown>;
   /** URLs of AudioWorklet modules `createAudio` needs (loaded once per audio context). */
   worklets?: readonly string[];
