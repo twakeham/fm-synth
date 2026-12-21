@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { AudioFactory } from '@/audio/types';
 import type { Domain, ParamSpec, PortSpec } from '@/model/types';
 
 export type NodeCategory =
@@ -15,7 +16,8 @@ export const NODE_CATEGORIES: readonly { id: NodeCategory; label: string }[] = [
 ];
 
 /**
- * Self-contained description of a node type. Phase 3+ adds `createAudio`;
+ * Self-contained description of a node type. Nodes without `createAudio`
+ * are silent (UI-only like Comment, or audio not implemented yet).
  * Phase 6 adds an optional custom `Body` component.
  */
 export interface NodeDefinition {
@@ -36,4 +38,5 @@ export interface NodeDefinition {
   /** Which canvas component renders the node. Defaults to `synth`. */
   view?: 'synth' | 'comment';
   defaultData?: () => Record<string, unknown>;
+  createAudio?: AudioFactory;
 }

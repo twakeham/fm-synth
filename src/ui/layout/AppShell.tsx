@@ -1,6 +1,7 @@
 import { FilePlus } from 'lucide-react';
 import { PatchStoreContext, getPatchStore } from '@/state/patchStores';
 import { useWorkspaceStore } from '@/state/workspaceStore';
+import { AudioBanner } from '@/ui/audio/AudioBanner';
 import { GraphCanvas } from '@/ui/graph/GraphCanvas';
 import { BottomPanel } from './BottomPanel';
 import { LeftSidebar } from './LeftSidebar';
@@ -31,6 +32,7 @@ function EditorArea() {
   return (
     <div className="view-content" role="tabpanel" aria-label={activeTab.title}>
       <GraphCanvas key={activeTab.id} />
+      <AudioBanner />
     </div>
   );
 }

@@ -19,7 +19,11 @@ interface GraphLike {
 
 declare global {
   interface Window {
-    __fmTest?: { getGraph: () => GraphLike | null };
+    __fmTest?: {
+      getGraph: () => GraphLike | null;
+      getLevel: () => { rmsDb: number; peakDb: number } | null;
+      getPeakFrequency: () => number | null;
+    };
   }
 }
 

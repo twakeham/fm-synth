@@ -1,12 +1,20 @@
+import { audioEngine, type EngineState } from '@/audio/engine';
+import type { Level } from '@/audio/analysis';
 import type { Graph } from '@/model/types';
 import { getActivePatchStore } from '@/state/patchStores';
 
 /**
  * Hooks for e2e tests, exposed on `window.__fmTest` only in test mode
- * (`?test` in the URL or Vite's `test` mode). Later phases add audio probes.
+ * (`?test` in the URL or Vite's `test` mode).
  */
 export interface FmTestApi {
   getGraph: () => Graph | null;
+  getAudioState: () => EngineState;
+  /** RMS and peak level (dBFS) at the master bus. */
+  getLevel: () => Level | null;
+  /** Dominant frequency (Hz) at the master bus, or null when silent. */
+  getPeakFrequency: () => number | null;
+  getSpectrum: () => number[] | null;
 }
 
 declare global {
@@ -23,5 +31,12 @@ export function installTestHooks(): void {
   if (!isTestMode()) return;
   window.__fmTest = {
     getGraph: () => getActivePatchStore()?.getState().doc.graph ?? null,
+    getAudioState: () => audioEngine.getState(),
+    getLevel: () => audioEngine.measureLevel(),
+    getPeakFrequency: () => audioEngine.measurePeakFrequency(),
+    getSpectrum: () => {
+      const spectrum = audioEngine.getSpectrum();
+      return spectrum ? [...spectrum] : null;
+    },
   };
 }

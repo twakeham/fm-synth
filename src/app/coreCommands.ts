@@ -9,8 +9,10 @@ import {
   Plus,
   RotateCcw,
   SquareTerminal,
+  Volume2,
   X,
 } from 'lucide-react';
+import { audioEngine } from '@/audio/engine';
 import { commandRegistry, type Command } from '@/commands/registry';
 import { nodeRegistry } from '@/nodes/registry';
 import { useUiStore } from '@/state/uiStore';
@@ -29,6 +31,7 @@ export const CORE_COMMAND_IDS = {
   closeTab: 'workspace:close-tab',
   toggleSnapToGrid: 'editor:toggle-snap-to-grid',
   toggleMinimap: 'editor:toggle-minimap',
+  toggleAudio: 'audio:toggle',
 } as const;
 
 export function getCoreCommands(): Command[] {
@@ -94,6 +97,13 @@ export function getCoreCommands(): Command[] {
       name: 'Toggle minimap',
       icon: MapIcon,
       run: () => ui().toggleMinimap(),
+    },
+    {
+      id: ids.toggleAudio,
+      name: 'Toggle audio',
+      icon: Volume2,
+      isEnabled: () => audioEngine.getState().status !== 'unsupported',
+      run: () => void audioEngine.toggle(),
     },
     ...nodeRegistry.list().map((definition): Command => ({
       id: `nodes:add-${definition.type}`,

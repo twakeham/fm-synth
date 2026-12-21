@@ -35,6 +35,10 @@ body.is-resizing {
   background: var(--background-modifier-border);
 }
 
+.ribbon-spacer {
+  flex: 1;
+}
+
 /* Sidebars */
 .sidebar {
   flex: none;
@@ -261,4 +265,23 @@ body.is-resizing .resize-handle:active::after {
 
 .status-bar-hint {
   color: var(--text-faint);
+}
+
+.status-bar-button {
+  padding: 1px 6px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.status-bar-button:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.status-bar-button.is-on svg {
+  color: var(--text-accent);
 }

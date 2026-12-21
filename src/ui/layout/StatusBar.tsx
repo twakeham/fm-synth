@@ -1,13 +1,42 @@
-import { VolumeX } from 'lucide-react';
+import { Volume2, VolumeX } from 'lucide-react';
+import { audioEngine, type AudioStatus } from '@/audio/engine';
 import { formatHotkey } from '@/commands/hotkeys';
+import { useEngineStore } from '@/state/engineStore';
+
+function audioLabel(status: AudioStatus, sampleRate: number | null): string {
+  switch (status) {
+    case 'running':
+      return sampleRate ? `Audio on · ${(sampleRate / 1000).toFixed(1)} kHz` : 'Audio on';
+    case 'suspended':
+      return 'Audio paused';
+    case 'unsupported':
+      return 'Audio unsupported';
+    case 'error':
+      return 'Audio error';
+    case 'off':
+      return 'Audio off';
+  }
+}
 
 export function StatusBar() {
+  const status = useEngineStore((s) => s.status);
+  const sampleRate = useEngineStore((s) => s.sampleRate);
+  const running = status === 'running';
+  const Icon = running ? Volume2 : VolumeX;
+
   return (
     <footer className="status-bar" data-testid="status-bar">
-      <span className="status-bar-item" data-testid="status-audio">
-        <VolumeX size={13} aria-hidden="true" />
-        Audio off
-      </span>
+      <button
+        type="button"
+        className={`status-bar-item status-bar-button${running ? ' is-on' : ''}`}
+        data-testid="status-audio"
+        disabled={status === 'unsupported'}
+        title={running ? 'Pause audio' : 'Enable audio'}
+        onClick={() => void audioEngine.toggle()}
+      >
+        <Icon size={13} aria-hidden="true" />
+        {audioLabel(status, sampleRate)}
+      </button>
       <span className="status-bar-item status-bar-hint">
         {formatHotkey({ mod: true, key: 'p' })} for commands
       </span>

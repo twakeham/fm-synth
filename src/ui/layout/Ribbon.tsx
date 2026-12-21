@@ -1,5 +1,16 @@
-import { Boxes, FolderOpen, PanelLeft, Piano, SquareTerminal, type LucideIcon } from 'lucide-react';
+import {
+  Boxes,
+  FolderOpen,
+  PanelLeft,
+  Piano,
+  SquareTerminal,
+  Volume2,
+  VolumeX,
+  type LucideIcon,
+} from 'lucide-react';
+import { audioEngine } from '@/audio/engine';
 import { formatHotkey } from '@/commands/hotkeys';
+import { useEngineStore } from '@/state/engineStore';
 import { useUiStore } from '@/state/uiStore';
 
 interface RibbonButtonProps {
@@ -31,6 +42,7 @@ export function Ribbon() {
   const leftOpen = useUiStore((s) => s.leftSidebarOpen);
   const leftView = useUiStore((s) => s.leftSidebarView);
   const bottomOpen = useUiStore((s) => s.bottomPanelOpen);
+  const audioOn = useEngineStore((s) => s.status === 'running');
   const ui = useUiStore.getState;
 
   return (
@@ -70,6 +82,15 @@ export function Ribbon() {
         active={bottomOpen}
         testId="ribbon-toggle-bottom-panel"
         onClick={() => ui().toggleBottomPanel()}
+      />
+      <div className="ribbon-spacer" />
+      <RibbonButton
+        icon={audioOn ? Volume2 : VolumeX}
+        label="Toggle audio"
+        tooltip={audioOn ? 'Pause audio' : 'Enable audio'}
+        active={audioOn}
+        testId="ribbon-toggle-audio"
+        onClick={() => void audioEngine.toggle()}
       />
     </nav>
   );

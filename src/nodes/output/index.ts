@@ -1,6 +1,7 @@
 import { Speaker } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { createOutputAudio } from './audio';
 
 export const outputNode: NodeDefinition = {
   type: 'output',
@@ -14,4 +15,5 @@ export const outputNode: NodeDefinition = {
   inputs: [port('in', 'In', 'audio')],
   outputs: [],
   params: [num('volume', 'Volume', 0, 1, 0.8, { modulatable: false })],
+  createAudio: createOutputAudio,
 };

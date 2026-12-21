@@ -1,6 +1,7 @@
 import { AudioWaveform } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { createOperatorAudio } from './audio';
 
 export const operatorNode: NodeDefinition = {
   type: 'operator',
@@ -42,4 +43,5 @@ export const operatorNode: NodeDefinition = {
       description: 'Self-modulation amount; its input may close a feedback loop.',
     }),
   ],
+  createAudio: createOperatorAudio,
 };

@@ -21,6 +21,8 @@ export default mergeConfig(
         {
           // Real-browser DSP tests rendering audio through OfflineAudioContext.
           extends: true,
+          // Pre-bundle deps imported via the node registry to avoid mid-run reloads.
+          optimizeDeps: { include: ['lucide-react'] },
           test: {
             name: 'dsp',
             include: ['src/**/*.dsp.test.ts'],
