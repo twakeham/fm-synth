@@ -22,6 +22,33 @@ export function findTrigger(samples: ArrayLike<number>, length: number): number 
   return 0;
 }
 
+/**
+ * Shared trigger for several channels: the first rising zero crossing of the
+ * first channel with a signal, applied to all so their relative phase shows.
+ */
+export function findSharedTrigger(channels: readonly ArrayLike<number>[], length: number): number {
+  const lead = channels.find((c) => peakAmplitude(c) > SILENCE_AMPLITUDE);
+  return lead ? findTrigger(lead, length) : 0;
+}
+
+/** Fundamental from rising zero crossings with interpolation; null if fewer than two. */
+export function estimateFrequency(samples: ArrayLike<number>, sampleRate: number): number | null {
+  let first = -1;
+  let last = -1;
+  let count = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!;
+    const b = samples[i]!;
+    if (a < 0 && b >= 0) {
+      const crossing = i - 1 + a / (a - b);
+      if (first < 0) first = crossing;
+      last = crossing;
+      count++;
+    }
+  }
+  return count >= 2 ? ((count - 1) * sampleRate) / (last - first) : null;
+}
+
 export function peakAmplitude(samples: ArrayLike<number>): number {
   let peak = 0;
   for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]!));

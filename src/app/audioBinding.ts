@@ -1,27 +1,45 @@
 import { audioEngine, type AudioEngine } from '@/audio/engine';
-import { setAnalyserLookup } from '@/audio/probes';
+import { scopePreview, type ScopePreview } from '@/audio/preview';
+import { setLiveAnalyserLookup, setPreviewLookup } from '@/audio/probes';
+import type { Graph } from '@/model/types';
 import { useEngineStore } from '@/state/engineStore';
 import { getActivePatchStore } from '@/state/patchStores';
 import { useWorkspaceStore } from '@/state/workspaceStore';
 
 /**
  * Connects the audio engine to the app: mirrors engine state into
- * `useEngineStore`, feeds it the active tab's graph, and starts audio on the
- * first user gesture (browsers require one). Returns a cleanup function.
+ * `useEngineStore`, feeds it (and the offline scope preview) the active tab's
+ * graph, and starts audio on the first user gesture (browsers require one).
+ * Returns a cleanup function.
  */
-export function bindAudio(engine: AudioEngine = audioEngine): () => void {
+export function bindAudio(
+  engine: AudioEngine = audioEngine,
+  preview: ScopePreview = scopePreview,
+): () => void {
+  const isRunning = () => engine.getState().status === 'running';
   useEngineStore.setState(engine.getState());
-  const offState = engine.subscribe((state) => useEngineStore.setState(state));
-  setAnalyserLookup((nodeId) => engine.getNodeAnalyser(nodeId));
+  preview.setEnabled(!isRunning());
+  const offState = engine.subscribe((state) => {
+    useEngineStore.setState(state);
+    preview.setEnabled(state.status !== 'running');
+  });
+  // Scopes read live analysers while audio runs, otherwise the offline preview.
+  setLiveAnalyserLookup((nodeId) => (isRunning() ? engine.getNodeAnalysers(nodeId) : null));
+  setPreviewLookup((nodeId) => preview.get(nodeId));
+
+  const setGraph = (graph: Graph | null) => {
+    engine.setGraph(graph);
+    preview.setGraph(graph);
+  };
 
   let offPatch = () => {};
   const attachActivePatch = () => {
     offPatch();
     const store = getActivePatchStore();
-    engine.setGraph(store?.getState().doc.graph ?? null);
+    setGraph(store?.getState().doc.graph ?? null);
     offPatch = store
       ? store.subscribe((next, prev) => {
-          if (next.doc.graph !== prev.doc.graph) engine.setGraph(next.doc.graph);
+          if (next.doc.graph !== prev.doc.graph) setGraph(next.doc.graph);
         })
       : () => {};
   };
@@ -49,6 +67,7 @@ export function bindAudio(engine: AudioEngine = audioEngine): () => void {
     offPatch();
     offWorkspace();
     removeGestureListeners();
-    setAnalyserLookup(() => null);
+    setLiveAnalyserLookup(() => null);
+    setPreviewLookup(() => null);
   };
 }

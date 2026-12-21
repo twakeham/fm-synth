@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { numberParam } from '@/audio/params';
-import { getNodeAnalyser } from '@/audio/probes';
+import { getLiveAnalysers, getPreviewCapture } from '@/audio/probes';
 import type { NodeBodyProps } from '../types';
+import { SCOPE_CHANNELS, scopeInputId } from './audio';
 import {
   SILENCE_AMPLITUDE,
   SPECTRUM_MIN_DB,
-  findTrigger,
+  estimateFrequency,
+  findSharedTrigger,
   peakAmplitude,
   spectrumPoints,
   waveformPoints,
@@ -13,25 +15,55 @@ import {
 import './scope.css';
 
 const HEIGHT = 110;
+const CHANNEL_COLOR_VARS = ['--scope-1', '--scope-2', '--scope-3', '--scope-4'];
+const CHANNEL_FALLBACK_COLORS = ['#7f6df2', '#2ec4b6', '#f0a35e', '#e5678a'];
+const ALL_CHANNELS = Array.from({ length: SCOPE_CHANNELS }, (_, i) => i);
+
+type Source = 'live' | 'preview' | 'none';
+
+interface DisplayStatus {
+  source: Source;
+  /** 1-based channel numbers currently showing a signal. */
+  active: string;
+  /** Channel-1 fundamental (Hz, 0.1 resolution) in scope mode; null otherwise. */
+  frequency: number | null;
+}
+
+const sameStatus = (a: DisplayStatus, b: DisplayStatus) =>
+  a.source === b.source && a.active === b.active && a.frequency === b.frequency;
 
 function cssVar(el: Element, name: string, fallback: string): string {
   return getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 }
 
-/** Live waveform/spectrum display, redrawn every animation frame while visible. */
-export function ScopeBody({ nodeId, node }: NodeBodyProps) {
+/**
+ * Waveform/spectrum display for up to four channels. Reads live analysers
+ * while audio runs, otherwise a static offline-rendered preview, so the
+ * picture follows parameter changes even when nothing is playing.
+ */
+export function ScopeBody({ nodeId, node, connectedInputs }: NodeBodyProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [hasSignal, setHasSignal] = useState(false);
+  const [status, setStatus] = useState<DisplayStatus>({
+    source: 'none',
+    active: '',
+    frequency: null,
+  });
   const mode = node.params['mode'] === 'spectrum' ? 'spectrum' : 'scope';
   const windowMs = numberParam(node.params['window'], 10);
+  const connected = useMemo(
+    () => ALL_CHANNELS.filter((ch) => connectedInputs.has(scopeInputId(ch))),
+    [connectedInputs],
+  );
+  const connectedKey = connected.join(',');
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const g = canvas?.getContext('2d');
     if (!canvas || !g) return;
+    const channels = connectedKey ? connectedKey.split(',').map(Number) : [];
 
     const colors = {
-      trace: cssVar(canvas, '--port-audio', '#7f6df2'),
+      channels: CHANNEL_COLOR_VARS.map((v, i) => cssVar(canvas, v, CHANNEL_FALLBACK_COLORS[i]!)),
       grid: cssVar(canvas, '--background-modifier-border', '#363636'),
       text: cssVar(canvas, '--text-faint', '#666'),
     };
@@ -42,9 +74,16 @@ export function ScopeBody({ nodeId, node }: NodeBodyProps) {
         : null;
     observer?.observe(canvas);
 
-    let samples = new Float32Array(0);
-    let spectrum = new Float32Array(0);
-    let lastSignal = false;
+    const buffers = new Map<number, Float32Array<ArrayBuffer>>();
+    const buffer = (channel: number, size: number) => {
+      let b = buffers.get(channel);
+      if (b?.length !== size) {
+        b = new Float32Array(size);
+        buffers.set(channel, b);
+      }
+      return b;
+    };
+    let last: DisplayStatus = { source: 'none', active: '', frequency: null };
     let raf = 0;
 
     const draw = () => {
@@ -75,32 +114,50 @@ export function ScopeBody({ nodeId, node }: NodeBodyProps) {
       }
       g.stroke();
 
-      const analyser = getNodeAnalyser(nodeId);
-      let points: number[] | null = null;
-      let signal = false;
-      if (analyser) {
-        const sampleRate = analyser.context.sampleRate;
+      const live = getLiveAnalysers(nodeId);
+      const capture = live ? null : getPreviewCapture(nodeId);
+      const source: Source = live ? 'live' : capture ? 'preview' : 'none';
+      const sampleRate = live?.[0]?.context.sampleRate ?? capture?.sampleRate ?? 48000;
+
+      const series: { channel: number; data: Float32Array }[] = [];
+      for (const channel of channels) {
+        const analyser = live?.[channel];
+        let data: Float32Array | undefined;
         if (mode === 'scope') {
-          if (samples.length !== analyser.fftSize) samples = new Float32Array(analyser.fftSize);
-          analyser.getFloatTimeDomainData(samples);
-          const length = Math.min(
-            samples.length,
-            Math.max(2, Math.round((windowMs / 1000) * sampleRate)),
-          );
-          signal = peakAmplitude(samples) > SILENCE_AMPLITUDE;
-          points = waveformPoints(samples, findTrigger(samples, length), length, width, height);
-        } else {
-          if (spectrum.length !== analyser.frequencyBinCount) {
-            spectrum = new Float32Array(analyser.frequencyBinCount);
-          }
-          analyser.getFloatFrequencyData(spectrum);
-          signal = spectrum.some((db) => db > SPECTRUM_MIN_DB + 10);
-          points = spectrumPoints(spectrum, sampleRate, width, height);
-        }
+          if (analyser) {
+            const b = buffer(channel, analyser.fftSize);
+            analyser.getFloatTimeDomainData(b);
+            data = b;
+          } else data = capture?.timeDomain[channel];
+        } else if (analyser) {
+          const b = buffer(channel, analyser.frequencyBinCount);
+          analyser.getFloatFrequencyData(b);
+          data = b;
+        } else data = capture?.spectrum[channel];
+        const hasSignal =
+          data &&
+          (mode === 'scope'
+            ? peakAmplitude(data) > SILENCE_AMPLITUDE
+            : data.some((db) => db > SPECTRUM_MIN_DB + 10));
+        if (data && hasSignal) series.push({ channel, data });
       }
 
-      if (points && signal) {
-        g.strokeStyle = colors.trace;
+      const length = mode === 'scope' ? Math.max(2, Math.round((windowMs / 1000) * sampleRate)) : 0;
+      const trigger =
+        mode === 'scope'
+          ? findSharedTrigger(
+              series.map((s) => s.data),
+              length,
+            )
+          : 0;
+
+      for (const { channel, data } of series) {
+        const color = colors.channels[channel]!;
+        const points =
+          mode === 'scope'
+            ? waveformPoints(data, trigger, Math.min(length, data.length - trigger), width, height)
+            : spectrumPoints(data, sampleRate, width, height);
+        g.strokeStyle = color;
         g.lineWidth = 1.5 * dpr;
         g.lineJoin = 'round';
         g.beginPath();
@@ -110,21 +167,34 @@ export function ScopeBody({ nodeId, node }: NodeBodyProps) {
           g.lineTo(width, height);
           g.lineTo(0, height);
           g.closePath();
-          g.globalAlpha = 0.18;
-          g.fillStyle = colors.trace;
+          g.globalAlpha = 0.14;
+          g.fillStyle = color;
           g.fill();
           g.globalAlpha = 1;
         }
-      } else {
+      }
+
+      if (!series.length) {
         g.fillStyle = colors.text;
         g.font = `${11 * dpr}px sans-serif`;
         g.textAlign = 'center';
-        g.fillText(analyser ? 'No signal' : 'Audio off', width / 2, height / 2 - 6 * dpr);
+        g.fillText(
+          channels.length ? 'No signal' : 'Connect an input',
+          width / 2,
+          height / 2 - 6 * dpr,
+        );
       }
 
-      if (signal !== lastSignal) {
-        lastSignal = signal;
-        setHasSignal(signal);
+      const lead = series.find((s) => s.channel === 0);
+      const frequency = mode === 'scope' && lead ? estimateFrequency(lead.data, sampleRate) : null;
+      const next: DisplayStatus = {
+        source,
+        active: series.map((s) => s.channel + 1).join(','),
+        frequency: frequency === null ? null : Math.round(frequency * 10) / 10,
+      };
+      if (!sameStatus(next, last)) {
+        last = next;
+        setStatus(next);
       }
     };
     raf = requestAnimationFrame(draw);
@@ -133,28 +203,51 @@ export function ScopeBody({ nodeId, node }: NodeBodyProps) {
       cancelAnimationFrame(raf);
       observer?.disconnect();
     };
-  }, [nodeId, mode, windowMs]);
+  }, [nodeId, mode, windowMs, connectedKey]);
 
   return (
     <div className="scope-body">
-      <canvas
-        ref={canvasRef}
-        className="scope-canvas nodrag"
-        style={{ height: HEIGHT }}
-        role="img"
-        aria-label={mode === 'scope' ? 'Waveform display' : 'Spectrum display'}
-        data-testid="scope-canvas"
-        data-mode={mode}
-        data-signal={hasSignal}
-      />
-      {mode === 'spectrum' && (
-        <div className="scope-axis" aria-hidden="true">
-          <span>20</span>
-          <span>200</span>
-          <span>2k</span>
-          <span>20k Hz</span>
+      <div className="scope-screen">
+        <canvas
+          ref={canvasRef}
+          className="scope-canvas nodrag"
+          style={{ height: HEIGHT }}
+          role="img"
+          aria-label={mode === 'scope' ? 'Waveform display' : 'Spectrum display'}
+          data-testid="scope-canvas"
+          data-mode={mode}
+          data-source={status.source}
+          data-signal={status.active !== ''}
+          data-channels={status.active}
+          data-frequency={status.frequency ?? ''}
+        />
+        {status.source === 'preview' && status.active !== '' && (
+          <span className="scope-badge" title="Audio is off: showing an offline-rendered preview">
+            Preview
+          </span>
+        )}
+      </div>
+      <div className="scope-footer">
+        <div className="scope-legend" aria-label="Channels">
+          {ALL_CHANNELS.map((ch) => (
+            <span
+              key={ch}
+              className={`scope-legend-item${connected.includes(ch) ? ' is-connected' : ''}`}
+              style={{ color: `var(${CHANNEL_COLOR_VARS[ch]})` }}
+            >
+              ● <span className="scope-legend-label">{ch + 1}</span>
+            </span>
+          ))}
         </div>
-      )}
+        {mode === 'spectrum' && (
+          <div className="scope-axis" aria-hidden="true">
+            <span>20</span>
+            <span>200</span>
+            <span>2k</span>
+            <span>20k Hz</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

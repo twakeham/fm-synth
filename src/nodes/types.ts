@@ -49,4 +49,6 @@ export interface NodeDefinition {
 export interface NodeBodyProps {
   nodeId: string;
   node: GraphNode;
+  /** Ids of this node's input ports that currently have edges. */
+  connectedInputs: ReadonlySet<string>;
 }

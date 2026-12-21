@@ -1,6 +1,10 @@
 .scope-body {
-  padding: 6px 10px 10px;
+  padding: 6px 10px 8px;
   border-top: 1px solid var(--background-modifier-border);
+}
+
+.scope-screen {
+  position: relative;
 }
 
 .scope-canvas {
@@ -12,10 +16,50 @@
   cursor: default;
 }
 
+.scope-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 5px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary-alt);
+  color: var(--text-faint);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.scope-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 3px;
+}
+
+.scope-legend {
+  display: flex;
+  gap: 6px;
+  font-size: 10px;
+}
+
+.scope-legend-item {
+  opacity: 0.3;
+}
+
+.scope-legend-item.is-connected {
+  opacity: 1;
+}
+
+.scope-legend-label {
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+}
+
 .scope-axis {
   display: flex;
+  flex: 1;
   justify-content: space-between;
-  padding: 2px 1px 0;
   color: var(--text-faint);
   font-family: var(--font-monospace);
   font-size: 9px;

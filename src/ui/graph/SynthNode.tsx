@@ -1,9 +1,9 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { isModulatable } from '@/model/params';
 import type { ParamSpec, ParamValue, PortSpec } from '@/model/types';
 import { nodeRegistry } from '@/nodes/registry';
-import { usePatchStoreApi } from '@/state/patchStores';
+import { usePatch, usePatchStoreApi } from '@/state/patchStores';
 import { Knob } from '@/ui/controls/Knob';
 import type { SynthFlowNode } from './flowAdapter';
 
@@ -54,6 +54,18 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
   const store = usePatchStoreApi();
   const { node } = data;
   const definition = nodeRegistry.get(node.type);
+  // A string key keeps the selector stable so unrelated graph edits don't re-render.
+  const connectedKey = usePatch((s) =>
+    s.doc.graph.edges
+      .filter((e) => e.target.node === id)
+      .map((e) => e.target.port)
+      .sort()
+      .join('\n'),
+  );
+  const connectedInputs = useMemo(
+    () => new Set(connectedKey ? connectedKey.split('\n') : []),
+    [connectedKey],
+  );
 
   if (!definition) {
     return <div className="synth-node is-unknown">Unknown node type “{node.type}”</div>;
@@ -138,7 +150,7 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
         </div>
       )}
 
-      {Body && <Body nodeId={id} node={node} />}
+      {Body && <Body nodeId={id} node={node} connectedInputs={connectedInputs} />}
     </div>
   );
 });

@@ -109,12 +109,15 @@ Built incrementally: a simple tone first, then the audio core behind it, then no
 
 - Each node ships with its audio factory, a 🔊 DSP test and coverage in an e2e flow.
 - **Scope / Spectrum ✅** (pulled forward from Phase 6 so signals can be seen while building):
-  - Pass-through `AnalyserNode` tap (fftSize 8192).
-  - The node body draws a live canvas: a zero-crossing-triggered waveform with an adjustable time window, or a log-frequency spectrum (20 Hz–20 kHz, −100 to 0 dB).
-  - Drawing runs on requestAnimationFrame and pauses when the scope is off-screen. It works even when the scope's output isn't connected to anything.
-  - Node definitions gained `Body` (custom node UI) and `width`.
-  - Node UIs read analysers through `audio/probes.ts`, which avoids an import cycle between the registry and the engine.
-  - 🧪 Trigger, waveform and spectrum mapping. 🔊 Audio passes through unchanged and the analyser receives it. 🌐 A scope that isn't connected to the output still shows a signal. Audio passes through to the output. Spectrum mode works. The signal indicator turns off when the input is disconnected. Trace pixels are drawn.
+  - Four channels: `In 1`–`In 4`, each passing straight through to its matching `Out 1`–`Out 4`. Each channel has its own analyser (fftSize 8192). Connected channels are overlaid in their own colours (`--scope-1..4`), with a legend under the display.
+  - The node body draws a live canvas. Scope view is a waveform with an adjustable time window, triggered on the first channel that has a signal; all channels share that trigger, so phase relationships between them stay visible. Spectrum view is log-frequency (20 Hz–20 kHz, −100 to 0 dB).
+  - **Static preview:** while live audio isn't running (before it starts, or while paused), `ScopePreview` (`src/audio/preview.ts`) renders the patch offline. It uses the same runtime on an `OfflineAudioContext` and renders 12288 samples (≈0.26 s). The renders are debounced and never overlap. Scopes draw that snapshot with a "Preview" badge, so the picture follows parameter changes. When audio is running, scopes switch to the live analysers and the preview stops rendering.
+  - Drawing runs on requestAnimationFrame and pauses when the scope is off-screen.
+  - Node definitions gained `Body` (custom node UI, which receives the connected input ids) and `width`.
+  - Node UIs read analysers and preview captures through `audio/probes.ts`, which avoids an import cycle between the registry and the engine.
+  - 🧪 Trigger (single and shared), frequency estimate, waveform and spectrum mapping.
+  - 🔊 Per-channel analysers are isolated. Pass-through is per channel. The preview captures each channel, follows parameter changes, clears when there are no scopes, and renders automatically (debounced).
+  - 🌐 The preview follows a ratio change while audio is paused, and switches to live on resume. A scope that isn't connected to the output still shows live signal. Multiple channels overlay and pass through. Spectrum mode works, and the signal indicator turns off when the input is deleted. Per-channel trace colours are correct. This spec runs at 1600×900.
 - **Editor fix:** nodes added by click now prefer free spots inside the visible area. If none fits, the canvas pans just far enough to show the new node.
 - Next: Gain, Mixer, Constant, then the rest as their phases need them. The larger inspector view of the scope arrives with the inspector in Phase 6.
 

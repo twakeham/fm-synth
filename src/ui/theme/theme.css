@@ -43,6 +43,11 @@
   --port-pitch: #f0a35e;
   --comment-accent: #f0a35e;
 
+  --scope-1: #7f6df2;
+  --scope-2: #2ec4b6;
+  --scope-3: #f0a35e;
+  --scope-4: #e5678a;
+
   --font-interface: 'Inter Variable', 'Inter', -apple-system, 'Segoe UI', sans-serif;
   --font-monospace: 'JetBrains Mono Variable', 'JetBrains Mono', Menlo, monospace;
   --font-ui-smaller: 12px;

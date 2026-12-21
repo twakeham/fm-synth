@@ -1,20 +1,23 @@
 import { Activity } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
-import { createScopeAudio } from './audio';
+import { SCOPE_CHANNELS, createScopeAudio, scopeInputId, scopeOutputId } from './audio';
 import { ScopeBody } from './ScopeBody';
+
+const CHANNELS = Array.from({ length: SCOPE_CHANNELS }, (_, i) => i);
 
 export const scopeNode: NodeDefinition = {
   type: 'scope',
   label: 'Scope / Spectrum',
-  description: 'Visualises a signal as a waveform or spectrum; passes audio through.',
+  description:
+    'Overlays up to four signals as waveforms or spectra; each input passes through to its output.',
   category: 'utility',
   icon: Activity,
   keywords: ['oscilloscope', 'analyser', 'analyzer', 'fft', 'visualiser', 'meter'],
   defaultDomain: 'global',
   width: 280,
-  inputs: [port('in', 'In', 'audio')],
-  outputs: [port('out', 'Out', 'audio')],
+  inputs: CHANNELS.map((i) => port(scopeInputId(i), `In ${i + 1}`, 'audio')),
+  outputs: CHANNELS.map((i) => port(scopeOutputId(i), `Out ${i + 1}`, 'audio')),
   params: [
     choice(
       'mode',

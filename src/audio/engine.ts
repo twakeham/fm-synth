@@ -115,9 +115,9 @@ export class AudioEngine {
     return { nodes: this.runtime?.nodeIds ?? [], edges: this.runtime?.edgeIds ?? [] };
   }
 
-  /** The analyser tap of a live node (e.g. a Scope), if it has one. */
-  getNodeAnalyser(nodeId: string): AnalyserNode | null {
-    return this.runtime?.getHandle(nodeId)?.analyser ?? null;
+  /** The per-channel analyser taps of a live node (e.g. a Scope), if it has any. */
+  getNodeAnalysers(nodeId: string): readonly AnalyserNode[] | null {
+    return this.runtime?.getHandle(nodeId)?.analysers ?? null;
   }
 
   getAnalyser(): AnalyserNode | null {

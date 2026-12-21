@@ -3,6 +3,8 @@ import {
   SPECTRUM_MAX_HZ,
   SPECTRUM_MIN_HZ,
   columnFrequency,
+  estimateFrequency,
+  findSharedTrigger,
   findTrigger,
   peakAmplitude,
   spectrumPoints,
@@ -62,4 +64,22 @@ describe('spectrum mapping', () => {
 
 it('peakAmplitude returns the largest absolute sample', () => {
   expect(peakAmplitude(Float32Array.from([0.1, -0.7, 0.3]))).toBeCloseTo(0.7);
+});
+
+describe('findSharedTrigger', () => {
+  it('triggers on the first channel that has a signal', () => {
+    const silent = new Float32Array(400);
+    expect(findSharedTrigger([silent, sine(400, 100, 25.5)], 100)).toBe(75);
+    expect(findSharedTrigger([silent, silent], 100)).toBe(0);
+  });
+});
+
+describe('estimateFrequency', () => {
+  it('measures the fundamental from zero crossings', () => {
+    expect(estimateFrequency(sine(4800, 48, 0.3), 48000)).toBeCloseTo(1000, 1);
+  });
+
+  it('returns null without at least two crossings', () => {
+    expect(estimateFrequency(new Float32Array(100), 48000)).toBeNull();
+  });
 });
