@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PREVIEW_SAMPLE_RATE, ScopePreview } from '@/audio/preview';
 import { AudioGraphRuntime } from '@/audio/runtime';
+import { loadWorklets } from '@/audio/worklets';
 import type { Graph, GraphEdge, ParamValue } from '@/model/types';
 import { nodeRegistry } from '@/nodes/registry';
 import {
@@ -58,6 +59,7 @@ describe('Scope audio channels', () => {
       length: SAMPLE_RATE / 4,
       sampleRate: SAMPLE_RATE,
     });
+    await loadWorklets(ctx);
     const runtime = new AudioGraphRuntime(ctx, ctx.destination);
     runtime.update(twoChannelGraph(false));
     await ctx.startRendering();
@@ -81,6 +83,7 @@ describe('Scope audio channels', () => {
       length: SAMPLE_RATE / 4,
       sampleRate: SAMPLE_RATE,
     });
+    await loadWorklets(ctx);
     new AudioGraphRuntime(ctx, ctx.destination).update(twoChannelGraph(true));
     const samples = (await ctx.startRendering()).getChannelData(0).subarray(SAMPLE_RATE / 20);
     // Only channel 2 (1000 Hz at 0.5) is routed to the output.

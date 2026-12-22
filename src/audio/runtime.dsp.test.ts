@@ -3,6 +3,7 @@ import type { Graph, GraphNode, ParamValue } from '@/model/types';
 import { nodeRegistry } from '@/nodes/registry';
 import { estimateFrequency, magnitudeAt, peak, renderOffline } from '@/test/audio/analysis';
 import { AudioGraphRuntime, type RuntimeOptions } from './runtime';
+import { loadWorklets } from './worklets';
 
 const SAMPLE_RATE = 48000;
 const SETTLE_SECONDS = 0.05;
@@ -38,7 +39,8 @@ const slice = (samples: Float32Array, from: number, to: number) =>
 async function render(graph: Graph, seconds = 0.5) {
   const { samples, sampleRate } = await renderOffline(
     { seconds, sampleRate: SAMPLE_RATE },
-    (ctx) => {
+    async (ctx) => {
+      await loadWorklets(ctx);
       new AudioGraphRuntime(ctx, ctx.destination).update(graph);
     },
   );
@@ -60,6 +62,7 @@ async function renderWithChange(
     length: Math.round(seconds * SAMPLE_RATE),
     sampleRate: SAMPLE_RATE,
   });
+  await loadWorklets(ctx);
   const runtime = new AudioGraphRuntime(ctx, ctx.destination, options);
   runtime.update(before);
   const handleBefore = runtime.getHandle('op');
@@ -126,7 +129,8 @@ describe('AudioGraphRuntime: initial build (offline render)', () => {
     const graph = toneGraph();
     graph.nodes.push(node('comment', 'note'));
     let runtime!: AudioGraphRuntime;
-    await renderOffline({ seconds: 0.05 }, (ctx) => {
+    await renderOffline({ seconds: 0.05 }, async (ctx) => {
+      await loadWorklets(ctx);
       runtime = new AudioGraphRuntime(ctx, ctx.destination);
       runtime.update(graph);
     });

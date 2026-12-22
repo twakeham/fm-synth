@@ -3,16 +3,26 @@ import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
 import { operatorHelp } from './help';
 import { createOperatorAudio } from './audio';
+import workletUrl from './operator.worklet.ts?worker&url';
 
 export const operatorNode: NodeDefinition = {
   type: 'operator',
   label: 'Operator',
-  description: 'FM operator: an oscillator whose frequency follows pitch × ratio or a fixed Hz.',
+  description:
+    'FM operator: a phase-modulated oscillator whose frequency follows pitch × ratio or a fixed Hz.',
   category: 'source',
   icon: AudioWaveform,
   keywords: ['oscillator', 'osc', 'carrier', 'modulator', 'vco', 'sine'],
   defaultDomain: 'voice',
-  inputs: [port('pitch', 'Pitch', 'pitch'), port('fm', 'FM', 'audio')],
+  inputs: [
+    port('pitch', 'Pitch', 'pitch'),
+    port('fm', 'FM', 'audio', {
+      amount: num('fm:amount', 'FM index', -16, 16, 1, {
+        curve: 'cubic',
+        description: 'Modulation index: peak phase deviation in radians per unit of modulator.',
+      }),
+    }),
+  ],
   outputs: [port('out', 'Out', 'audio')],
   params: [
     choice(
@@ -45,5 +55,6 @@ export const operatorNode: NodeDefinition = {
     }),
   ],
   createAudio: createOperatorAudio,
+  worklets: [workletUrl],
   help: operatorHelp,
 };

@@ -115,14 +115,14 @@
       {
         "id": "e-m2-m1",
         "source": { "node": "mod2", "port": "out" },
-        "target": { "node": "mod1", "port": "frequency" },
-        "amount": 250
+        "target": { "node": "mod1", "port": "fm" },
+        "amount": 1.5
       },
       {
         "id": "e-m1-c",
         "source": { "node": "mod1", "port": "out" },
-        "target": { "node": "carrier", "port": "frequency" },
-        "amount": 900
+        "target": { "node": "carrier", "port": "fm" },
+        "amount": 3
       },
       {
         "id": "e-bright-level",

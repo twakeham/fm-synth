@@ -79,6 +79,7 @@ export class NodeRegistry {
   /** Depth spec for edges into `portId` of a `type` node, if that port modulates a parameter. */
   getAmountSpec(type: string, portId: string): NumberParamSpec | undefined {
     const port = this.getPorts(type)?.inputs.find((p) => p.id === portId);
+    if (port?.amount) return port.amount;
     const target = port?.param
       ? this.get(type)?.params.find((p) => p.id === port.param)
       : undefined;

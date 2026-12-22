@@ -318,7 +318,7 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
   - **One wire:** what it connects and, for modulation wires, what the depth means.
   - **Several nodes:** asks you to pick one.
   - **Nothing selected:** a patching guide with a socket-colour legend and what connects to what.
-- **Content:** each node's `help` (`NodeHelp`: summary, inputs, outputs, params, options, tips) lives in its folder's `help.ts`. `help` is required on `NodeDefinition`, and a registry test checks that every port, param and enum option is covered, with no stale entries. Help text reflects current behaviour, e.g. FM via the Freq socket until Phase 5.
+- **Content:** each node's `help` (`NodeHelp`: summary, inputs, outputs, params, options, tips) lives in its folder's `help.ts`. `help` is required on `NodeDefinition`, and a registry test checks that every port, param and enum option is covered, with no stale entries. Help text reflects current behaviour (e.g. it says which nodes don't make sound yet).
 - 🧪 Help completeness for all node types; HelpPanel: guide, node help with live connections/values/options and the domain badge, unbuilt badge, wire help, multiple selection.
 - 🌐 Help is the default tab and follows the selection (new nodes, canvas clicks, deselecting); the tab choice survives a reload.
 
@@ -331,6 +331,18 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🧪 Math node wiring, LFO domain switching, filter param mapping.
 - 🔊 2-op FM: sidebands at `fc ± k·fm` with amplitudes following Bessel functions within tolerance. Feedback raises harmonic content. Filter attenuates above the cutoff. Noise spectral slope per colour.
 - 🌐 Build a 2-op FM patch in the UI, play a note, and check the spectrum has sidebands. Changing the index live changes the sideband energy.
+
+### 5a — Operator worklet: phase modulation, FM index and feedback ✅
+
+- Every operator is now the `fm-operator` AudioWorklet (`OperatorCore` + `operator.worklet.ts`), replacing the native `OscillatorNode` (DESIGN §5.1).
+  - The FM input is phase modulation. Its wire pill is the **FM index** (−16…16, default 1), declared with the new `PortSpec.amount`, which `getAmountSpec` prefers over param-derived depths.
+  - Feedback works: 0–1 → 0–2 radians, two-sample averaged, so the top of the knob is a bright saw rather than chaos.
+  - PolyBLEP saw and square; the triangle now rises through zero at phase 0 like the other shapes.
+  - The 440 Hz reference is a `ConstantSourceNode` that is disconnected once Pitch is wired.
+- The 3-Op FM Bell example now uses FM-input wires (index 1.5 and 3) instead of Hz depth into Freq sockets. Old FM wires (which stored no amount) load at index 1.
+- 🧪 `OperatorCore`: waveform alignment, PolyBLEP, PM in radians, Bessel sidebands, feedback harmonics staying clean and bounded, reduced saw aliasing. Registry: port-declared depth specs.
+- 🔊 Operator through the runtime: Bessel sidebands from the wire index, the same timbre at 110 Hz and 880 Hz, connected pitch replaces the reference, Feedback knob adds harmonics. The existing runtime and Scope DSP tests now load worklets.
+- 🌐 Wire modulator → carrier FM, check sidebands, raise the index on the pill and check upper sidebands grow with only a `setEdgeAmount` op.
 
 ## Phase 6 — Inspector, controls & visualisers
 

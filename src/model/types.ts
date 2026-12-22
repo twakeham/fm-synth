@@ -25,6 +25,8 @@ export interface PortSpec {
   accepts?: readonly PortType[];
   /** Set when the input is a parameter's modulation socket; holds the param id. */
   param?: string;
+  /** Depth control for edges into this input (e.g. the FM index); overrides param-derived depth. */
+  amount?: NumberParamSpec;
 }
 
 interface ParamSpecBase {

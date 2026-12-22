@@ -122,7 +122,12 @@ describe('node registry', () => {
       curve: 'cubic',
     });
     expect(nodeRegistry.getAmountSpec('operator', 'frequency')?.unit).toBe('Hz');
-    expect(nodeRegistry.getAmountSpec('operator', 'fm')).toBeUndefined();
+    // Ports can declare their own depth: the FM input's is the modulation index.
+    expect(nodeRegistry.getAmountSpec('operator', 'fm')).toMatchObject({
+      label: 'FM index',
+      default: 1,
+    });
+    expect(nodeRegistry.getAmountSpec('operator', 'pitch')).toBeUndefined();
     expect(nodeRegistry.getAmountSpec('nope', 'level')).toBeUndefined();
   });
 

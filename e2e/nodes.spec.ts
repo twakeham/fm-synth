@@ -103,3 +103,32 @@ test("a modulation wire's depth knob scales the modulation", async ({ page }) =>
     'setEdgeAmount',
   ]);
 });
+
+test("an FM wire's index pill sets the sideband energy", async ({ page }) => {
+  // Both operators at 440 Hz (no pitch connected): sidebands at multiples of 440.
+  const modulator = await addNode(page, 'operator');
+  const carrier = await addNode(page, 'operator');
+  await wire(page, modulator, 'out', carrier, 'fm');
+  await wire(page, carrier, 'out', await nodeId(page, 'output'), 'in');
+  await expect.poll(() => getGraph(page).then((g) => g.edges.length)).toBe(2);
+
+  const fmEdge = (await getGraph(page)).edges.find((e) => e.target.port === 'fm')!;
+  const index = page
+    .getByTestId(`edge-amount-${fmEdge.id}`)
+    .getByRole('slider', { name: 'FM index' });
+  await expect(index).toHaveAttribute('aria-valuenow', '1');
+  // Index 1: J1 ≈ 0.44 at 880 Hz, J3 ≈ 0.02 at 1760 Hz.
+  await expect.poll(() => spectrumDbAt(page, 880)).toBeGreaterThan(-30);
+  const before = await spectrumDbAt(page, 1760);
+
+  await index.focus();
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('PageUp');
+  const amount = (await getGraph(page)).edges.find((e) => e.id === fmEdge.id)!.amount!;
+  expect(amount).toBeGreaterThan(2);
+  // A higher index spreads energy into the upper sidebands, without rebuilding anything.
+  await expect.poll(() => spectrumDbAt(page, 1760)).toBeGreaterThan(before + 12);
+  expect((await page.evaluate(() => window.__fmTest!.getEngineStats())).lastOps).toEqual([
+    'setEdgeAmount',
+  ]);
+});
