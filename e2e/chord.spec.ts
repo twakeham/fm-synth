@@ -3,15 +3,17 @@ import { expect, test } from './fixtures';
 import { enableAudio, expectSilent, spectrumDbAt } from './helpers/audio';
 import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
 
-test.use({ viewport: { width: 1600, height: 900 } });
+test.use({ viewport: { width: 1600, height: 1000 } });
 
 async function wire(page: Page, from: string, fromPort: string, to: string, toPort: string) {
   await dragWire(page, handle(page, from, fromPort, 'source'), handle(page, to, toPort, 'target'));
 }
 
-/** Chord → Keyboard; Keyboard pitch → Operator → VCA (gated by Keyboard gate) → Output. */
+/** Keyboard → Chord → Voices; Voices pitch → Operator → VCA (gated by Voices gate) → Output. */
 async function buildChordPatch(page: Page) {
-  const kb = await addNode(page, 'keyboard');
+  // With a Keyboard already in the patch, Voices doesn't bring (and wire) its own.
+  const keys = await addNode(page, 'keyboard');
+  const kb = await addNode(page, 'voices');
   const op = await addNode(page, 'operator');
   const vca = await addNode(page, 'gain');
   await wire(page, kb, 'pitch', op, 'pitch');
@@ -19,8 +21,9 @@ async function buildChordPatch(page: Page) {
   await wire(page, vca, 'out', await nodeId(page, 'output'), 'in');
   await wire(page, kb, 'gate', vca, 'gain');
   const chord = await addNode(page, 'chord');
+  await wire(page, keys, 'notes', chord, 'in');
   await wire(page, chord, 'out', kb, 'notes');
-  expect((await getGraph(page)).edges).toHaveLength(5);
+  expect((await getGraph(page)).edges).toHaveLength(6);
   await nodeEl(page, vca).getByRole('slider', { name: 'Gain / VCA Gain' }).focus();
   await page.keyboard.press('Home');
   return { kb, chord };
@@ -69,7 +72,7 @@ test('a key played through Chord → Keyboard sounds the whole chord', async ({ 
   await play(page, 'noteOff', 60);
 });
 
-test('a Keyboard Notes input takes one connection', async ({ page }) => {
+test('a Notes input takes one connection', async ({ page }) => {
   const { kb } = await buildChordPatch(page);
   const second = await addNode(page, 'chord');
   // Deselect first: the selected chord's wires are raised above other sockets.
@@ -81,5 +84,5 @@ test('a Keyboard Notes input takes one connection', async ({ page }) => {
     /^Notes inputs take one connection/,
   );
   await page.mouse.up();
-  expect((await getGraph(page)).edges).toHaveLength(5);
+  expect((await getGraph(page)).edges).toHaveLength(6);
 });

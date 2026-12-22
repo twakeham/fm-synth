@@ -9,15 +9,15 @@ export interface CompiledNoteNode {
 }
 
 /**
- * The note processors feeding the voice source (Keyboard), in processing
- * order: played notes enter the first, and the last one's output reaches the
- * voices. Found by walking upstream from the Keyboard's Notes input; empty
- * when it isn't connected.
+ * How played notes reach the voices: the note processors between the note
+ * source (Keyboard) and the voice source (Voices), in processing order.
+ * Found by walking upstream from the Voices node's Notes input. Null when that
+ * walk doesn't reach a note source, in which case played notes go nowhere.
  */
 export function compileNoteChain(
   graph: Graph,
   registry: NodeRegistry = nodeRegistry,
-): CompiledNoteNode[] {
+): CompiledNoteNode[] | null {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   let current = graph.nodes.find((n) => registry.get(n.type)?.voiceSource);
   const chain: CompiledNoteNode[] = [];
@@ -30,8 +30,9 @@ export function compileNoteChain(
     const source = edge && byId.get(edge.source.node);
     const definition = source && registry.get(source.type);
     const port = definition?.outputs.find((p) => p.id === edge!.source.port);
-    if (!source || visited.has(source.id) || !definition?.createNoteProcessor) break;
-    if (port?.type !== 'notes') break;
+    if (!source || visited.has(source.id) || port?.type !== 'notes') return null;
+    if (definition?.noteSource) return chain;
+    if (!definition?.createNoteProcessor) return null;
     visited.add(source.id);
     chain.unshift({
       id: source.id,
@@ -40,5 +41,5 @@ export function compileNoteChain(
     });
     current = source;
   }
-  return chain;
+  return null;
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SCHEMA_VERSION } from '@/model/patch';
 import type { PatchDoc } from '@/model/types';
+import { MIGRATIONS, type Migration } from './migrations';
 
 /*
  * The saved patch format (library records, session data and .fmpatch.json
@@ -47,14 +48,7 @@ export const patchSchema = z.object({
   }),
 });
 
-export interface Migration {
-  /** The version this migration upgrades from (to `from + 1`). */
-  from: number;
-  migrate: (doc: Record<string, unknown>) => Record<string, unknown>;
-}
-
-/** Version 1 is the first saved format, so there is nothing to upgrade yet. */
-export const MIGRATIONS: readonly Migration[] = [];
+export { MIGRATIONS, type Migration } from './migrations';
 
 /** A file or record that isn't a usable patch; the message is shown to the user. */
 export class PatchFormatError extends Error {

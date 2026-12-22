@@ -102,8 +102,11 @@ test.describe('connections', () => {
   });
 
   test('refuses incompatible connections and explains why', async ({ page }) => {
-    const kbd = await addNode(page, 'keyboard');
+    const kbd = await addNode(page, 'voices');
     const out = await nodeId(page, 'output');
+    // Voices arrives with its Keyboard already wired in.
+    const before = (await getGraph(page)).edges;
+    expect(before).toHaveLength(1);
     await dragWire(page, handle(page, kbd, 'gate', 'source'), handle(page, out, 'in', 'target'), {
       release: false,
     });
@@ -113,7 +116,7 @@ test.describe('connections', () => {
     await expect(page.locator('.connection-line.is-invalid')).toBeVisible();
     await page.mouse.up();
 
-    expect((await getGraph(page)).edges).toEqual([]);
+    expect((await getGraph(page)).edges).toEqual(before);
     await expect(page.getByTestId('connection-error')).toBeHidden();
   });
 

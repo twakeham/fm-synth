@@ -3,6 +3,8 @@ import type { Graph } from '@/model/types';
 import { peak } from '@/test/audio/analysis';
 import {
   TEST_SAMPLE_RATE as SR,
+  mergeGraphs,
+  noteInput,
   noteOff as off,
   noteOn as on,
   renderNoteSteps,
@@ -14,19 +16,18 @@ import {
 const ENV = { attack: 0.01, decay: 0.05, sustain: 0.5, release: 0.05, velocitySens: 1 };
 
 /**
- * Keyboard gate → envelope → output, so rendered samples are the envelope
- * itself. Mono, so legato notes share one envelope (as Retrig expects).
+ * Keyboard → Voices gate → envelope → output, so rendered samples are the
+ * envelope itself. Mono, so legato notes share one envelope (as Retrig expects).
  */
 function envelopeGraph(params: Record<string, number | string> = {}, extra: Partial<Graph> = {}) {
-  return {
+  return mergeGraphs(noteInput({ voices: 1 }), {
     nodes: [
-      testNode('keyboard', 'kb', { voices: 1 }),
       testNode('envelope', 'env', { ...ENV, ...params }),
       unityOutput(),
       ...(extra.nodes ?? []),
     ],
     edges: [wire('kb.gate', 'env.gate'), wire('env.out', 'out.in'), ...(extra.edges ?? [])],
-  } satisfies Graph;
+  });
 }
 
 const steps = (graph: Graph, events: Parameters<typeof renderNoteSteps>[1]) =>

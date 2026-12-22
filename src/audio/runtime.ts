@@ -74,6 +74,8 @@ export class AudioGraphRuntime {
   private readonly voices: VoicePool;
   private current: CompiledGraph = EMPTY_COMPILED_GRAPH;
   private noteChain: LiveNoteNode[] = [];
+  /** Whether the Voices node is fed from the Keyboard (through `noteChain`). */
+  private connected = false;
 
   constructor(ctx: BaseAudioContext, destination: AudioNode, options: RuntimeOptions = {}) {
     this.ctx = ctx;
@@ -176,11 +178,11 @@ export class AudioGraphRuntime {
 
   /**
    * Plays a note event on the voices, through the note processors (e.g. Chord,
-   * Arpeggiator) connected to the Keyboard. No-op when the patch has no voice
-   * nodes.
+   * Arpeggiator) between the Keyboard and the Voices node. Ignored when the
+   * Voices node isn't fed from the Keyboard (or there is none).
    */
   dispatchNote(event: NoteEvent): void {
-    this.playNotes(this.runChain([event], 0));
+    if (this.connected) this.playNotes(this.runChain([event], 0));
   }
 
   /**
@@ -188,6 +190,7 @@ export class AudioGraphRuntime {
    * look-ahead window and plays them; call regularly while audio runs.
    */
   tickNotes(lookahead = NOTE_LOOKAHEAD): void {
+    if (!this.connected) return;
     const now = this.ctx.currentTime;
     this.noteChain.forEach(({ processor }, i) => {
       const events = processor.tick?.(now, now + lookahead);
@@ -224,15 +227,19 @@ export class AudioGraphRuntime {
 
   /**
    * Keeps processors (and what they're holding) across param changes. If the
-   * chain itself changes, notes started through the old one can't be released
-   * through the new one, so every voice is released first.
+   * chain itself changes (or is connected/disconnected), notes started through
+   * the old one can't be released through the new one, so every voice is
+   * released first.
    */
-  private updateNoteChain(next: CompiledNoteNode[]): void {
+  private updateNoteChain(compiled: CompiledNoteNode[] | null): void {
+    const next = compiled ?? [];
     const same =
+      (compiled !== null) === this.connected &&
       next.length === this.noteChain.length &&
       next.every((n, i) => n.id === this.noteChain[i]!.id && n.type === this.noteChain[i]!.type);
     if (!same) {
       this.voices.dispatch({ kind: 'allNotesOff', source: 'note-chain' });
+      this.connected = compiled !== null;
       this.noteChain = next.map((n) => ({
         ...n,
         processor: this.registry.get(n.type)!.createNoteProcessor!(n.params),

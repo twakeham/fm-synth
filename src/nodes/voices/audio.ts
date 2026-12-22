@@ -7,14 +7,14 @@ import { A4_NOTE, noteToFrequency } from '@/input/notes';
 export const TRIGGER_PULSE_SECONDS = 0.005;
 
 /**
- * Keyboard / MIDI In (monophonic for now): steady pitch, gate, velocity and
- * aftertouch signals driven by note events. Last-note priority; releasing the
- * top note falls back to the previous held note with the gate kept open.
- * Trig pulses on every note-on, including legato ones where the gate stays
- * high, so it can retrigger envelopes. Pitch starts at A4 so patches sound
- * sensible before any note is played.
+ * One voice of the Voices node: steady pitch, gate, trigger, velocity and
+ * aftertouch signals driven by that voice's note events (the VoicePool sends
+ * each voice its notes). With a single voice it plays mono: last-note
+ * priority, and releasing the top note falls back to the previous held note
+ * with the gate kept open. Trig pulses on every note-on, including legato
+ * ones where the gate stays high, so it can retrigger envelopes.
  */
-export const createKeyboardAudio: AudioFactory = ({ ctx }, params) => {
+export const createVoicesAudio: AudioFactory = ({ ctx }, params) => {
   const source = (offset: number) => {
     const node = new ConstantSourceNode(ctx, { offset });
     node.start();

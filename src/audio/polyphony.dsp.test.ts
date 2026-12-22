@@ -3,6 +3,7 @@ import type { Graph } from '@/model/types';
 import { magnitudeAt, peak } from '@/test/audio/analysis';
 import {
   TEST_SAMPLE_RATE as SR,
+  noteInput,
   noteOff as off,
   noteOn as on,
   renderNoteSteps,
@@ -19,16 +20,13 @@ const G4 = 392.0;
 const LEVEL = 0.25;
 
 /**
- * Keyboard → Operator → Output (organ: no envelope), or with `envelope`
- * params, Keyboard gate → ADSR → VCA on the operator.
+ * Keyboard → Voices → Operator → Output (organ: no envelope), or with
+ * `envelope` params, Voices gate → ADSR → VCA on the operator.
  */
 function synth(voices: number, envelope?: Record<string, number>): Graph {
-  const nodes = [
-    testNode('keyboard', 'kb', { voices }),
-    testNode('operator', 'op', { level: LEVEL }),
-    unityOutput(),
-  ];
-  const edges = [wire('kb.pitch', 'op.pitch')];
+  const input = noteInput({ voices });
+  const nodes = [...input.nodes, testNode('operator', 'op', { level: LEVEL }), unityOutput()];
+  const edges = [...input.edges, wire('kb.pitch', 'op.pitch')];
   if (!envelope) return { nodes, edges: [...edges, wire('op.out', 'out.in')] };
   return {
     nodes: [...nodes, testNode('envelope', 'env', envelope), testNode('gain', 'vca', { gain: 0 })],

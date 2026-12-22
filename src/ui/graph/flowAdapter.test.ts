@@ -10,7 +10,7 @@ import {
 } from './flowAdapter';
 
 function sampleGraph(): Graph {
-  const kbd = nodeRegistry.createNode('keyboard', { x: 0, y: 0 }, 'kbd');
+  const kbd = nodeRegistry.createNode('voices', { x: 0, y: 0 }, 'kbd');
   const op = nodeRegistry.createNode('operator', { x: 240, y: 16 }, 'op');
   const env = nodeRegistry.createNode('envelope', { x: 240, y: 300 }, 'env');
   const note = nodeRegistry.createNode('comment', { x: 0, y: 400 }, 'note');

@@ -3,15 +3,17 @@ import { expect, test } from './fixtures';
 import { enableAudio, expectAudible, expectSilent, spectrumDbAt } from './helpers/audio';
 import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
 
-test.use({ viewport: { width: 1600, height: 900 } });
+test.use({ viewport: { width: 1600, height: 1000 } });
 
 async function wire(page: Page, from: string, fromPort: string, to: string, toPort: string) {
   await dragWire(page, handle(page, from, fromPort, 'source'), handle(page, to, toPort, 'target'));
 }
 
-/** Arp → Keyboard; Keyboard pitch → Operator → VCA (gated by Keyboard gate) → Output. */
+/** Keyboard → Arp → Voices; Voices pitch → Operator → VCA (gated by Voices gate) → Output. */
 async function buildArpPatch(page: Page) {
-  const kb = await addNode(page, 'keyboard');
+  // With a Keyboard already in the patch, Voices doesn't bring (and wire) its own.
+  const keys = await addNode(page, 'keyboard');
+  const kb = await addNode(page, 'voices');
   const op = await addNode(page, 'operator');
   const vca = await addNode(page, 'gain');
   await wire(page, kb, 'pitch', op, 'pitch');
@@ -19,8 +21,9 @@ async function buildArpPatch(page: Page) {
   await wire(page, vca, 'out', await nodeId(page, 'output'), 'in');
   await wire(page, kb, 'gate', vca, 'gain');
   const arp = await addNode(page, 'arp');
+  await wire(page, keys, 'notes', arp, 'in');
   await wire(page, arp, 'out', kb, 'notes');
-  expect((await getGraph(page)).edges).toHaveLength(5);
+  expect((await getGraph(page)).edges).toHaveLength(6);
   await nodeEl(page, vca).getByRole('slider', { name: 'Gain / VCA Gain' }).focus();
   await page.keyboard.press('Home');
   return arp;

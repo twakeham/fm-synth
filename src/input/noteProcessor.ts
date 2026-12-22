@@ -3,9 +3,9 @@ import type { NoteEvent } from './notes';
 
 /**
  * Transforms a stream of note events (e.g. Chord turns one note into several).
- * Note processors are chained in front of the Keyboard via Notes sockets and
- * run on the main thread before voice allocation. Event times pass through, so
- * processors can also schedule events ahead (arpeggios).
+ * Note processors are chained between the Keyboard and the Voices node via
+ * Notes sockets, and run on the main thread before voice allocation. Event
+ * times pass through, so processors can also schedule events ahead (arpeggios).
  */
 export interface NoteProcessor {
   /** `now` is the current AudioContext time (s). */

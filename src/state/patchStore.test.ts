@@ -30,6 +30,25 @@ describe('patchStore', () => {
     expect(state().addNode('keyboard', { x: 0, y: 0 })).toMatchObject({ ok: false });
   });
 
+  it('adding Voices brings a Keyboard wired into it, unless the patch already has one', () => {
+    const result = state().addNode('voices', { x: 500, y: 100 });
+    if (!result.ok) throw new Error('could not add voices');
+    const keyboard = findNode(graph(), result.companionId!);
+    expect(keyboard).toMatchObject({ type: 'keyboard', position: { x: 260, y: 100 } });
+    expect(graph().edges).toEqual([
+      expect.objectContaining({
+        source: { node: keyboard!.id, port: 'notes' },
+        target: { node: result.id, port: 'notes' },
+      }),
+    ]);
+
+    const other = createPatchStore();
+    other.getState().addNode('keyboard', { x: 0, y: 0 });
+    const second = other.getState().addNode('voices', { x: 0, y: 0 });
+    expect(second).not.toHaveProperty('companionId');
+    expect(other.getState().doc.graph.edges).toEqual([]);
+  });
+
   it('connects valid requests, giving param-modulation edges a default amount', () => {
     const op = add('operator');
     const env = add('envelope');
@@ -78,7 +97,7 @@ describe('patchStore', () => {
   });
 
   it('leaves the graph untouched for invalid connections', () => {
-    const kbd = add('keyboard');
+    const kbd = add('voices');
     const before = graph();
     const result = state().connect({
       source: { node: kbd, port: 'gate' },

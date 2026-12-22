@@ -294,6 +294,20 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 Up mode plays C-E-G-C on the 1/16 grid with gate gaps; release stops within the look-ahead; Chord (minor) → Arp (down) plays G-E♭-C; an envelope re-attacks on every step of a repeated note.
 - 🌐 The preview follows Mode and Octaves; one held key plays C4 and C5 and goes silent on release; Latch keeps playing after release and stops when turned off.
 
+### Keyboard → … → Voices split ✅
+
+- The old Keyboard node did two jobs: note input, and per-voice signal source. That forced note processors to sit in front of it (Chord → Keyboard), which read backwards. It is now two nodes, so the wiring follows the flow:
+  - **Keyboard / MIDI In** (`noteSource`): one **Notes** output, from the on-screen piano and later MIDI. No audio.
+  - **Voices** (`voiceSource`, new, in the Notes category): **Notes** in, then Pitch / Gate / Trig / Velocity / Aftertouch per voice, plus the Voices and Transpose settings.
+- **Note chain:** `compileNoteChain` walks upstream from the Voices node's Notes input and must reach a note source. Otherwise it returns null and played notes go nowhere. Connecting or breaking the chain releases all voices.
+- **Companion nodes:** `NodeDefinition.companion` lets Voices bring a Keyboard, already wired, when the patch has none.
+  - `patchStore.addNode` adds and wires both, and returns `companionId`.
+  - Add-at-centre places and reveals both as one block.
+- **Format v2:** the `splitKeyboardIntoVoices` migration turns a v1 Keyboard into Voices (same id, wires and settings) and wires a new Keyboard into the start of its note chain (Chord/Arp). Library records, session tabs and imported files upgrade automatically on load.
+- 🧪 Chain compilation (direct, through processors, unconnected/broken, loops). Companion add with and without an existing Keyboard. Migration (plain, with an existing chain, untouched docs, automatic on parse).
+- 🔊 The DSP helpers build Keyboard → [processors] → Voices (`noteInput`). A broken chain plays nothing.
+- 🌐 Adding Voices brings a wired Keyboard; the chord and arp patches are wired Keyboard → Chord/Arp → Voices; an old v1 patch file imports as Keyboard → Voices and plays 440 Hz.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.

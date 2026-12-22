@@ -4,6 +4,8 @@ import { estimateFrequency, peak } from '@/test/audio/analysis';
 import { TRIGGER_PULSE_SECONDS } from './audio';
 import {
   TEST_SAMPLE_RATE as SR,
+  mergeGraphs,
+  noteInput,
   noteOff as off,
   noteOn as on,
   renderNoteSteps as renderSteps,
@@ -12,19 +14,16 @@ import {
   wire,
 } from '@/test/audio/graphs';
 
-/** Keyboard pitch → Operator → Output. Mono (1 voice) unless overridden. */
-const pitchedTone = (keyboardParams = {}): Graph => ({
-  nodes: [
-    testNode('keyboard', 'kb', { voices: 1, ...keyboardParams }),
-    testNode('operator', 'op'),
-    unityOutput(),
-  ],
-  edges: [wire('kb.pitch', 'op.pitch'), wire('op.out', 'out.in')],
-});
+/** Keyboard → Voices pitch → Operator → Output. Mono (1 voice) unless overridden. */
+const pitchedTone = (voicesParams = {}): Graph =>
+  mergeGraphs(noteInput({ voices: 1, ...voicesParams }), {
+    nodes: [testNode('operator', 'op'), unityOutput()],
+    edges: [wire('kb.pitch', 'op.pitch'), wire('op.out', 'out.in')],
+  });
 
-// These cover the Keyboard's own signals, mostly in mono mode (legato, last-note
+// These cover the Voices node's signals, mostly in mono mode (legato, last-note
 // priority); polyphony is covered in src/audio/polyphony.dsp.test.ts.
-describe('Keyboard / MIDI In audio', () => {
+describe('Voices audio', () => {
   it('is silent until a note is played, then drives operator pitch', async () => {
     const [idle, c4] = await renderSteps(pitchedTone(), [[], [on(60)]]);
     expect(peak(idle!)).toBe(0);
@@ -44,15 +43,14 @@ describe('Keyboard / MIDI In audio', () => {
 
   it('opens the gate while any note is held', async () => {
     // Gates can't feed audio inputs directly; measure it as a VCA control on a constant.
-    const graph: Graph = {
+    const graph = mergeGraphs(noteInput(), {
       nodes: [
-        testNode('keyboard', 'kb'),
         testNode('constant', 'one', { value: 1 }),
         testNode('gain', 'vca', { gain: 0 }),
         unityOutput(),
       ],
       edges: [wire('one.out', 'vca.in'), wire('kb.gate', 'vca.gain'), wire('vca.out', 'out.in')],
-    };
+    });
     const [idle, held, legato, released] = await renderSteps(graph, [
       [],
       [on(60)],
@@ -66,10 +64,10 @@ describe('Keyboard / MIDI In audio', () => {
   });
 
   it('outputs the note velocity', async () => {
-    const graph: Graph = {
-      nodes: [testNode('keyboard', 'kb'), unityOutput()],
+    const graph = mergeGraphs(noteInput(), {
+      nodes: [unityOutput()],
       edges: [wire('kb.velocity', 'out.in')],
-    };
+    });
     const [soft] = await renderSteps(graph, [[on(60, 0.4)]]);
     expect(soft![soft!.length - 1]).toBeCloseTo(0.4, 2);
   });
@@ -77,15 +75,14 @@ describe('Keyboard / MIDI In audio', () => {
   describe('Trig output', () => {
     // Gates can't feed audio inputs directly; measure it as a VCA control on a constant.
     // Mono, so legato notes share one voice and the gate stays high between them.
-    const trigGraph: Graph = {
+    const trigGraph = mergeGraphs(noteInput({ voices: 1 }), {
       nodes: [
-        testNode('keyboard', 'kb', { voices: 1 }),
         testNode('constant', 'one', { value: 1 }),
         testNode('gain', 'vca', { gain: 0 }),
         unityOutput(),
       ],
       edges: [wire('one.out', 'vca.in'), wire('kb.trigger', 'vca.gain'), wire('vca.out', 'out.in')],
-    };
+    });
     const risingEdges = (samples: Float32Array) =>
       samples.reduce((n, v, i) => n + (v > 0.5 && (samples[i - 1] ?? 0) <= 0.5 ? 1 : 0), 0);
     const highSeconds = (samples: Float32Array) => samples.filter((v) => v > 0.5).length / SR;

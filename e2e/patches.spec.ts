@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { enableAudio, expectPeakNear } from './helpers/audio';
 import { addNode, getGraph, openEditor } from './helpers/graph';
 
 const tabs = (page: Page) => page.getByTestId('workspace-tab');
@@ -121,7 +122,7 @@ test('export then import gives the same patch in a new tab; bad files are report
   expect(download.suggestedFilename()).toBe('Shared-Bell.fmpatch.json');
   const path = await download.path();
   const file = JSON.parse(await readFile(path, 'utf8'));
-  expect(file).toMatchObject({ schemaVersion: 1, name: 'Shared Bell' });
+  expect(file).toMatchObject({ schemaVersion: 2, name: 'Shared Bell' });
   const original = await getGraph(page);
 
   const chooser = page.waitForEvent('filechooser');
@@ -170,6 +171,47 @@ test('open tabs and unsaved edits come back after a reload', async ({ page }) =>
   await expect(activeTab(page)).toContainText('Work in progress');
   await expect(status(page)).toHaveText('Unsaved changes');
   expect(await getGraph(page)).toEqual(graph);
+});
+
+test('an older patch file (Keyboard as the voice node) is upgraded and still plays', async ({
+  page,
+}) => {
+  await enableAudio(page);
+  const position = { x: 100, y: 100 };
+  const v1 = {
+    schemaVersion: 1,
+    id: 'patch-old',
+    name: 'Old organ',
+    settings: { voices: 8 },
+    meta: { created: '2026-01-01T00:00:00.000Z', modified: '2026-01-01T00:00:00.000Z' },
+    graph: {
+      nodes: [
+        { id: 'kb', type: 'keyboard', position, params: { voices: 8, transpose: 0 } },
+        { id: 'op', type: 'operator', position: { x: 400, y: 100 }, params: {} },
+        { id: 'out', type: 'output', position: { x: 700, y: 100 }, params: { volume: 0.8 } },
+      ],
+      edges: [
+        { id: 'e1', source: { node: 'kb', port: 'pitch' }, target: { node: 'op', port: 'pitch' } },
+        { id: 'e2', source: { node: 'op', port: 'out' }, target: { node: 'out', port: 'in' } },
+      ],
+    },
+  };
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('toolbar-import').click();
+  await (
+    await chooser
+  ).setFiles({
+    name: 'old.fmpatch.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(v1)),
+  });
+  await expect(activeTab(page)).toContainText('Old organ');
+  const types = (await getGraph(page)).nodes.map((n) => n.type).sort();
+  expect(types).toEqual(['keyboard', 'operator', 'output', 'voices']);
+
+  await page.evaluate(() => window.__fmTest!.noteOn(69));
+  await expectPeakNear(page, 440);
+  await page.evaluate(() => window.__fmTest!.noteOff(69));
 });
 
 test('closing a tab with unsaved changes asks first', async ({ page }) => {

@@ -12,35 +12,54 @@ const e = (from: string, to: string): GraphEdge => {
   const [tn, tp] = to.split('.') as [string, string];
   return { id: `${from}>${to}`, source: { node: sn, port: sp }, target: { node: tn, port: tp } };
 };
-const ids = (g: Graph) => compileNoteChain(g).map((c) => c.id);
+const ids = (g: Graph) => compileNoteChain(g)?.map((c) => c.id) ?? null;
 
 describe('compileNoteChain', () => {
-  it('is empty without a Keyboard, or when its Notes input is unconnected', () => {
-    expect(ids({ nodes: [n('chord', 'ch')], edges: [] })).toEqual([]);
-    expect(ids({ nodes: [n('keyboard', 'kb'), n('chord', 'ch')], edges: [] })).toEqual([]);
+  it('connects a Keyboard wired straight into Voices, with no processors', () => {
+    const g: Graph = {
+      nodes: [n('keyboard', 'keys'), n('voices', 'v')],
+      edges: [e('keys.notes', 'v.notes')],
+    };
+    expect(ids(g)).toEqual([]);
   });
 
-  it('walks upstream from the Keyboard, listing processors in processing order', () => {
+  it('lists the processors between the Keyboard and Voices, in processing order', () => {
     const g: Graph = {
-      nodes: [n('keyboard', 'kb'), n('chord', 'a'), n('chord', 'b'), n('chord', 'loose')],
-      edges: [e('a.out', 'b.in'), e('b.out', 'kb.notes')],
+      nodes: [
+        n('keyboard', 'keys'),
+        n('voices', 'v'),
+        n('chord', 'a'),
+        n('arp', 'b'),
+        n('chord', 'loose'),
+      ],
+      edges: [e('keys.notes', 'a.in'), e('a.out', 'b.in'), e('b.out', 'v.notes')],
     };
     expect(ids(g)).toEqual(['a', 'b']);
+  });
+
+  it('is not connected without Voices, a Keyboard, or an unbroken chain between them', () => {
+    expect(ids({ nodes: [n('keyboard', 'keys')], edges: [] })).toBeNull();
+    expect(ids({ nodes: [n('keyboard', 'keys'), n('voices', 'v')], edges: [] })).toBeNull();
+    const broken: Graph = {
+      nodes: [n('keyboard', 'keys'), n('voices', 'v'), n('chord', 'a')],
+      edges: [e('a.out', 'v.notes')],
+    };
+    expect(ids(broken)).toBeNull();
   });
 
   it('includes full params', () => {
     const g: Graph = {
-      nodes: [n('keyboard', 'kb'), n('chord', 'ch', { shape: 'minor' })],
-      edges: [e('ch.out', 'kb.notes')],
+      nodes: [n('keyboard', 'keys'), n('voices', 'v'), n('chord', 'ch', { shape: 'minor' })],
+      edges: [e('keys.notes', 'ch.in'), e('ch.out', 'v.notes')],
     };
-    expect(compileNoteChain(g)[0]?.params).toMatchObject({ shape: 'minor', inversion: 0 });
+    expect(compileNoteChain(g)?.[0]?.params).toMatchObject({ shape: 'minor', inversion: 0 });
   });
 
   it('stops at loops', () => {
     const g: Graph = {
-      nodes: [n('keyboard', 'kb'), n('chord', 'a'), n('chord', 'b')],
-      edges: [e('a.out', 'b.in'), e('b.out', 'a.in'), e('b.out', 'kb.notes')],
+      nodes: [n('voices', 'v'), n('chord', 'a'), n('chord', 'b')],
+      edges: [e('a.out', 'b.in'), e('b.out', 'a.in'), e('b.out', 'v.notes')],
     };
-    expect(ids(g)).toEqual(['a', 'b']);
+    expect(ids(g)).toBeNull();
   });
 });

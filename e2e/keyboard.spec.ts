@@ -19,11 +19,12 @@ async function wire(page: Page, from: string, fromPort: string, to: string, toPo
 }
 
 /**
- * Keyboard pitch → Operator → VCA (Gain 0) → Output, with `control` driving
- * the VCA (`envelope`: Keyboard gate → ADSR → VCA).
+ * Keyboard → Voices; Voices pitch → Operator → VCA (Gain 0) → Output, with
+ * `control` driving the VCA (`envelope`: Voices gate → ADSR → VCA). Adding
+ * Voices brings its Keyboard, already wired.
  */
 async function buildPlayablePatch(page: Page, control: 'gate' | 'velocity' | 'envelope' = 'gate') {
-  const kb = await addNode(page, 'keyboard');
+  const kb = await addNode(page, 'voices');
   const op = await addNode(page, 'operator');
   const vca = await addNode(page, 'gain');
   await wire(page, kb, 'pitch', op, 'pitch');
@@ -38,7 +39,7 @@ async function buildPlayablePatch(page: Page, control: 'gate' | 'velocity' | 'en
     await wire(page, kb, control, vca, 'gain');
   }
   // A drag that misses its socket fails silently; catch it here rather than as silence later.
-  expect((await getGraph(page)).edges).toHaveLength(control === 'envelope' ? 5 : 4);
+  expect((await getGraph(page)).edges).toHaveLength(control === 'envelope' ? 6 : 5);
   await nodeEl(page, vca).getByRole('slider', { name: 'Gain / VCA Gain' }).focus();
   await page.keyboard.press('Home');
 }
@@ -50,9 +51,9 @@ async function pressKey(page: Page, note: number, heightFraction = 0.8) {
   await page.mouse.down();
 }
 
-/** Sets the Keyboard node's Voices knob (1–16) with the keyboard. */
+/** Sets the Voices node's Voices knob (1–16) with the keyboard. */
 async function setVoices(page: Page, voices: number) {
-  const knob = page.getByRole('slider', { name: 'Keyboard / MIDI In Voices' });
+  const knob = page.getByRole('slider', { name: 'Voices Voices' });
   await knob.focus();
   await page.keyboard.press('Home');
   for (let i = 1; i < voices; i++) await page.keyboard.press('ArrowUp');
@@ -139,15 +140,15 @@ test('an ADSR envelope holds the note at its sustain level and releases it', asy
   await expectSilent(page);
 });
 
-test('Keyboard Trig into ADSR Retrig re-attacks legato notes', async ({ page }) => {
+test('Voices Trig into ADSR Retrig re-attacks legato notes', async ({ page }) => {
   await buildPlayablePatch(page, 'envelope');
   // Mono: legato notes share one voice and envelope (in poly every note gets a fresh voice).
   await setVoices(page, 1);
   const env = await nodeId(page, 'envelope');
-  // Deselect first: the selected envelope's wires are raised above the Keyboard's sockets.
+  // Deselect first: the selected envelope's wires are raised above the Voices node's sockets.
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
-  await wire(page, await nodeId(page, 'keyboard'), 'trigger', env, 'retrigger');
-  expect((await getGraph(page)).edges).toHaveLength(6);
+  await wire(page, await nodeId(page, 'voices'), 'trigger', env, 'retrigger');
+  expect((await getGraph(page)).edges).toHaveLength(7);
   // Zero sustain: a held note dies away, so only a re-attack can be heard. A
   // longer decay (~1.3 s) keeps each attack audible long enough to poll reliably.
   await page.getByRole('slider', { name: 'ADSR Envelope Sustain' }).focus();
@@ -209,11 +210,24 @@ test('voices with an envelope stay active through the release, then free up', as
   await expect(page.getByTestId('status-voices')).toHaveText('Voices 0/8');
 });
 
+test('adding Voices brings a Keyboard wired into it', async ({ page }) => {
+  const voices = await addNode(page, 'voices');
+  const keyboard = await nodeId(page, 'keyboard');
+  expect((await getGraph(page)).edges).toEqual([
+    expect.objectContaining({
+      source: { node: keyboard, port: 'notes' },
+      target: { node: voices, port: 'notes' },
+    }),
+  ]);
+  await expect(page.getByTestId('palette-item-keyboard')).toBeDisabled();
+  await expect(page.getByTestId('palette-item-voices')).toBeDisabled();
+});
+
 test('a gate can be watched on a scope', async ({ page }) => {
-  const kb = await addNode(page, 'keyboard');
+  const kb = await addNode(page, 'voices');
   const scope = await addNode(page, 'scope');
   await wire(page, kb, 'gate', scope, 'in1');
-  expect((await getGraph(page)).edges).toHaveLength(1);
+  expect((await getGraph(page)).edges).toHaveLength(2);
   const canvas = nodeEl(page, scope).getByTestId('scope-canvas');
   await expect(canvas).toHaveAttribute('data-signal', 'false');
 

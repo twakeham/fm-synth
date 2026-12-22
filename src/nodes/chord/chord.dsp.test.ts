@@ -4,6 +4,8 @@ import { noteToFrequency } from '@/input/notes';
 import { magnitudeAt, peak } from '@/test/audio/analysis';
 import {
   TEST_SAMPLE_RATE as SR,
+  mergeGraphs,
+  noteInput,
   noteOff as off,
   noteOn as on,
   renderNoteSteps,
@@ -15,23 +17,13 @@ import type { VoiceStats } from '@/audio/voicePool';
 
 const LEVEL = 0.2;
 
-/** Chord nodes (in order) → Keyboard → Operator → Output (no envelope: sound while held). */
+/** Keyboard → Chord nodes (in order) → Voices → Operator → Output (no envelope: sound while held). */
 function chordSynth(...chords: Record<string, string | number>[]): Graph {
-  const ids = chords.map((_, i) => `ch${i}`);
-  return {
-    nodes: [
-      ...chords.map((params, i) => testNode('chord', ids[i]!, params)),
-      testNode('keyboard', 'kb'),
-      testNode('operator', 'op', { level: LEVEL }),
-      unityOutput(),
-    ],
-    edges: [
-      ...ids.slice(1).map((id, i) => wire(`${ids[i]}.out`, `${id}.in`)),
-      ...(ids.length ? [wire(`${ids.at(-1)}.out`, 'kb.notes')] : []),
-      wire('kb.pitch', 'op.pitch'),
-      wire('op.out', 'out.in'),
-    ],
-  };
+  const processors = chords.map((params, i) => testNode('chord', `ch${i}`, params));
+  return mergeGraphs(noteInput({}, processors), {
+    nodes: [testNode('operator', 'op', { level: LEVEL }), unityOutput()],
+    edges: [wire('kb.pitch', 'op.pitch'), wire('op.out', 'out.in')],
+  });
 }
 
 async function play(graph: Graph, steps: Parameters<typeof renderNoteSteps>[1]) {
@@ -45,7 +37,7 @@ async function play(graph: Graph, steps: Parameters<typeof renderNoteSteps>[1]) 
 const level = (samples: Float32Array, note: number) =>
   magnitudeAt(samples, SR, noteToFrequency(note));
 
-describe('Chord → Keyboard', () => {
+describe('Keyboard → Chord → Voices', () => {
   it('plays a chord on separate voices for each key, and releases it', async () => {
     const { samples, stats } = await play(chordSynth({ shape: 'minor' }), [
       [],
@@ -67,11 +59,17 @@ describe('Chord → Keyboard', () => {
     expect(stats[1]).toEqual({ active: 4, total: 8 });
   });
 
-  it('plays single notes when nothing is connected to the Keyboard’s Notes input', async () => {
-    const graph = chordSynth({ shape: 'major' });
-    graph.edges = graph.edges.filter((e) => e.target.port !== 'notes');
-    const { samples } = await play(graph, [[], [on(60)]]);
+  it('plays single notes with no Chord between the Keyboard and Voices', async () => {
+    const { samples } = await play(chordSynth(), [[], [on(60)]]);
     expect(level(samples[1]!, 60)).toBeCloseTo(LEVEL, 1);
     expect(level(samples[1]!, 64)).toBeLessThan(0.01);
+  });
+
+  it('plays nothing when the chain from the Keyboard to Voices is broken', async () => {
+    const graph = chordSynth({ shape: 'major' });
+    graph.edges = graph.edges.filter((e) => e.source.node !== 'keys');
+    const { samples, stats } = await play(graph, [[], [on(60)]]);
+    expect(peak(samples[1]!)).toBe(0);
+    expect(stats[1]).toEqual({ active: 0, total: 8 });
   });
 });

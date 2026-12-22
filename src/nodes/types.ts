@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import type { AudioFactory } from '@/audio/types';
 import type { NoteProcessorFactory } from '@/input/noteProcessor';
-import type { Domain, GraphNode, ParamSpec, PortSpec } from '@/model/types';
+import type { Domain, GraphNode, ParamSpec, PortSpec, XY } from '@/model/types';
 
 export type NodeCategory =
   'io' | 'notes' | 'source' | 'modulator' | 'processor' | 'effect' | 'utility' | 'structure';
@@ -33,11 +33,18 @@ export interface NodeDefinition {
   keywords?: readonly string[];
   defaultDomain: Domain;
   /**
-   * Note-driven node that defines the voice domain (the Keyboard): it is
+   * Note-driven node that defines the voice domain (Voices): it is
    * instantiated once per voice, and everything downstream of it is per-voice
    * unless pinned global.
    */
   voiceSource?: boolean;
+  /** Where played notes (piano/MIDI) enter the patch (the Keyboard); has a `notes` output. */
+  noteSource?: boolean;
+  /**
+   * A node added along with this one when the patch has none of `type`, wired
+   * `type.output` → `this.input` and placed at `offset` from this node.
+   */
+  companion?: { type: string; output: string; input: string; offset: XY };
   /** Signal inputs. Parameter modulation inputs are derived from `params`. */
   inputs: readonly PortSpec[];
   outputs: readonly PortSpec[];

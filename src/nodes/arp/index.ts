@@ -10,7 +10,7 @@ export const arpNode: NodeDefinition = {
   type: 'arp',
   label: 'Arpeggiator',
   description:
-    'Plays held notes one at a time in a pattern, in time. Wire Notes out into the Keyboard’s Notes input (put a Chord before it to arpeggiate chords).',
+    'Plays held notes one at a time in a pattern, in time. Put it between the Keyboard and the Voices node (after a Chord to arpeggiate chords).',
   category: 'notes',
   icon: AudioLines,
   keywords: ['arp', 'arpeggio', 'sequence', 'pattern', 'notes', 'midi', 'latch'],

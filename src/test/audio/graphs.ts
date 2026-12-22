@@ -32,6 +32,33 @@ export function wire(from: string, to: string, amount?: number): GraphEdge {
 /** An Output node at unity volume, so rendered levels equal the signal reaching it. */
 export const unityOutput = (id = 'out') => testNode('output', id, { volume: 1 });
 
+/**
+ * The note input every playable patch needs: Keyboard (`keys`) → `processors`
+ * (Chord, Arpeggiator…, already-created nodes with `in`/`out` ports) → Voices
+ * (id `kb`, so tests wire `kb.pitch`, `kb.gate`…).
+ */
+export function noteInput(
+  voicesParams: Record<string, ParamValue> = {},
+  processors: GraphNode[] = [],
+): Graph {
+  const chain = ['keys', ...processors.map((p) => p.id)];
+  return {
+    nodes: [testNode('keyboard', 'keys'), ...processors, testNode('voices', 'kb', voicesParams)],
+    edges: chain.map((id, i) =>
+      wire(
+        `${id}.${i === 0 ? 'notes' : 'out'}`,
+        i + 1 < chain.length ? `${chain[i + 1]}.in` : 'kb.notes',
+      ),
+    ),
+  };
+}
+
+/** Merges partial graphs (e.g. `noteInput()` plus the synth it drives). */
+export const mergeGraphs = (...graphs: Graph[]): Graph => ({
+  nodes: graphs.flatMap((g) => g.nodes),
+  edges: graphs.flatMap((g) => g.edges),
+});
+
 /** Renders a graph offline through the real runtime; returns samples after the settle time. */
 export async function renderGraph(graph: Graph, seconds = 0.5): Promise<Float32Array> {
   const ctx = new OfflineAudioContext({

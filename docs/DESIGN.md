@@ -117,13 +117,13 @@ interface GraphEdge {
 
 ### 4.1 Port types & connection rules
 
-| Type    | Colour             | Meaning                                   |
-| ------- | ------------------ | ----------------------------------------- |
-| audio   | purple `#7f6df2`   | Audio-rate signal                         |
-| control | teal `#2ec4b6`     | Modulation signal (LFO, envelope, math)   |
-| gate    | red/pink `#e5678a` | 0/1 gate or trigger                       |
-| pitch   | orange `#f0a35e`   | Frequency in Hz                           |
-| notes   | gold `#e3c44f`     | Note events (Chord → Keyboard), not audio |
+| Type    | Colour             | Meaning                                            |
+| ------- | ------------------ | -------------------------------------------------- |
+| audio   | purple `#7f6df2`   | Audio-rate signal                                  |
+| control | teal `#2ec4b6`     | Modulation signal (LFO, envelope, math)            |
+| gate    | red/pink `#e5678a` | 0/1 gate or trigger                                |
+| pitch   | orange `#f0a35e`   | Frequency in Hz                                    |
+| notes   | gold `#e3c44f`     | Note events (Keyboard → Chord → Voices), not audio |
 
 Allowed connections (source → target):
 
@@ -138,15 +138,16 @@ Allowed connections (source → target):
 Also:
 
 - Inputs accept multiple connections, which are summed. Outputs can fan out.
-- **Notes inputs take one connection**, so a note chain stays a line: Chord → Chord → Keyboard.
+- **Notes inputs take one connection**, so a note chain stays a line: Keyboard → Chord → Arpeggiator → Voices.
   - Note processors (`createNoteProcessor`, which take notes on `noteInput`) run on the main thread before voice allocation.
-  - The chain is found by walking upstream from the Keyboard's Notes input. Played notes enter at its head.
-  - Changing the chain's structure releases all voices. Param changes keep the processors' memory of held notes.
+  - The chain is found by walking upstream from the Voices node's Notes input until it reaches the note source (the Keyboard). Played notes enter there.
+  - If the walk doesn't reach a Keyboard, played notes go nowhere. Every patch shows its note source explicitly.
+  - Changing the chain's structure, or connecting or breaking it, releases all voices. Param changes keep the processors' memory of held notes.
   - **Note generators** (the Arpeggiator) also implement `tick(now, until)`. The engine's 25 ms scheduler asks them for events due within a 75 ms look-ahead, stamped with exact AudioContext times; downstream processors then see those events. This is the standard look-ahead scheduler.
     - After a key press, the engine waits 10 ms before ticking (the chord window), so a chord's keys start the pattern together.
     - A released arpeggio can run on for up to the look-ahead.
-    - Keyboard voices re-used before an earlier note's scheduled release cancel that stale release.
-  - The future Sequencer plugs in the same way.
+    - Voices re-used before an earlier note's scheduled release cancel that stale release.
+  - The future Sequencer will be another note source in the same chain.
 - An input can accept extra source types beyond the matrix via `PortSpec.accepts`. For example, Scope inputs also take `gate` so gates can be visualised.
 - Cycles are allowed only through feedback-capable inputs (Operator `feedback`, Delay). All other cycles are rejected at connect time.
 - **Every numeric parameter has a modulation input socket** (type `control`), unless its spec sets `modulatable: false` (e.g. reverb size, which regenerates the impulse response). The socket's port id is the param id, so input ids and param ids share one namespace per node. The edge carries an `amount` (default `min(1, span)`) that is applied with a per-edge GainNode, so you don't need an explicit Gain node to set the depth.
@@ -185,29 +186,30 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 
 ## 5. Node Catalogue
 
-| Node                                        | Ports (in → out)                                             | Implementation                                                                                                                | Default domain               |
-| ------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| **Operator**                                | pitch, fm(audio) + mod inputs (level = AM, feedback) → audio | Native `OscillatorNode` (sine/square/saw/tri). Ratio mode: pitch × ratio. Fixed mode: Hz. Operator worklet when feedback > 0  | voice                        |
-| **ADSR Envelope**                           | gate, retrigger, velocity → control                          | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                            | voice                        |
-| **Gain / VCA**                              | audio, gain(control) → audio                                 | `GainNode`                                                                                                                    | auto                         |
-| **Mixer**                                   | 4–8 audio ins → audio                                        | `GainNode` per channel → sum                                                                                                  | auto                         |
-| **Filter**                                  | audio, cutoff, Q → audio                                     | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                           | auto                         |
-| **Output**                                  | audio → (speakers)                                           | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                          | global (singleton)           |
-| **Keyboard / MIDI In**                      | notes → pitch, gate, trig, velocity, aftertouch              | Per-voice `ConstantSourceNode`s driven by VoiceAllocator. Trig: 5 ms pulse on every note-on (legato too), for envelope Retrig | voice                        |
-| **Chord**                                   | notes → notes                                                | Note processor: shape (17), inversion 0–3, voicing (close/open/drop 2), octave. Ref-counts shared notes                       | —                            |
-| **Arpeggiator**                             | notes → notes                                                | Note generator: Up/Down/Up-Down/Down-Up/As played/Random/Chord, tempo + division (incl. triplets), octaves 1–4, gate %, latch | —                            |
-| **Constant / Value**                        | → control                                                    | `ConstantSourceNode`                                                                                                          | auto                         |
-| **Scope / Spectrum**                        | audio → audio (pass-through)                                 | `AnalyserNode`; canvas rendering in node body and inspector                                                                   | global                       |
-| **LFO**                                     | rate, depth, sync(gate) → control                            | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                          | global (switchable to voice) |
-| **Delay**                                   | audio, time, feedback → audio                                | `DelayNode` + feedback `GainNode` + wet/dry                                                                                   | global                       |
-| **Reverb**                                  | audio → audio                                                | `ConvolverNode` with generated impulse (size/decay/damping) + wet/dry                                                         | global                       |
-| **Distortion**                              | audio, drive → audio                                         | `WaveShaperNode` (soft/hard/fold curves), oversample 4x                                                                       | auto                         |
-| **Noise**                                   | → audio                                                      | Looping `AudioBufferSourceNode` (white/pink/brown)                                                                            | auto                         |
-| **Math**                                    | a, b → control                                               | add/sub: native summing/GainNode(−1); multiply: Gain with param driven by b; scale/offset; abs/min/max via worklet            | auto                         |
-| **Comment**                                 | —                                                            | UI-only sticky note; ignored by engine                                                                                        | —                            |
-| **Group (Subpatch)**                        | dynamic (from Inlet/Outlet)                                  | Flattened by compiler                                                                                                         | —                            |
-| **Inlet / Outlet**                          | used inside groups                                           | Flattened by compiler                                                                                                         | —                            |
-| **Sequencer** _(designed now, built later)_ | clock/gate in → NoteEvents (and pitch/gate outs)             | Look-ahead scheduler on the main thread emitting to NoteBus                                                                   | global                       |
+| Node                                        | Ports (in → out)                                             | Implementation                                                                                                                                                                   | Default domain               |
+| ------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| **Operator**                                | pitch, fm(audio) + mod inputs (level = AM, feedback) → audio | Native `OscillatorNode` (sine/square/saw/tri). Ratio mode: pitch × ratio. Fixed mode: Hz. Operator worklet when feedback > 0                                                     | voice                        |
+| **ADSR Envelope**                           | gate, retrigger, velocity → control                          | AudioWorklet (sample-accurate gate-edge detection, curve shapes, velocity scaling)                                                                                               | voice                        |
+| **Gain / VCA**                              | audio, gain(control) → audio                                 | `GainNode`                                                                                                                                                                       | auto                         |
+| **Mixer**                                   | 4–8 audio ins → audio                                        | `GainNode` per channel → sum                                                                                                                                                     | auto                         |
+| **Filter**                                  | audio, cutoff, Q → audio                                     | `BiquadFilterNode` (LP/HP/BP/notch)                                                                                                                                              | auto                         |
+| **Output**                                  | audio → (speakers)                                           | Master `GainNode` → limiter (`DynamicsCompressorNode`) → destination                                                                                                             | global (singleton)           |
+| **Keyboard / MIDI In**                      | → notes                                                      | Note source: where played notes (on-screen piano, MIDI) enter the patch. No audio                                                                                                | — (singleton)                |
+| **Voices**                                  | notes → pitch, gate, trig, velocity, aftertouch              | Per-voice `ConstantSourceNode`s driven by VoiceAllocator. Trig: 5 ms pulse on every note-on (legato too), for envelope Retrig. Adding it brings a wired Keyboard if there's none | voice (singleton)            |
+| **Chord**                                   | notes → notes                                                | Note processor: shape (17), inversion 0–3, voicing (close/open/drop 2), octave. Ref-counts shared notes                                                                          | —                            |
+| **Arpeggiator**                             | notes → notes                                                | Note generator: Up/Down/Up-Down/Down-Up/As played/Random/Chord, tempo + division (incl. triplets), octaves 1–4, gate %, latch                                                    | —                            |
+| **Constant / Value**                        | → control                                                    | `ConstantSourceNode`                                                                                                                                                             | auto                         |
+| **Scope / Spectrum**                        | audio → audio (pass-through)                                 | `AnalyserNode`; canvas rendering in node body and inspector                                                                                                                      | global                       |
+| **LFO**                                     | rate, depth, sync(gate) → control                            | `OscillatorNode` + `GainNode`; S&H shape via worklet                                                                                                                             | global (switchable to voice) |
+| **Delay**                                   | audio, time, feedback → audio                                | `DelayNode` + feedback `GainNode` + wet/dry                                                                                                                                      | global                       |
+| **Reverb**                                  | audio → audio                                                | `ConvolverNode` with generated impulse (size/decay/damping) + wet/dry                                                                                                            | global                       |
+| **Distortion**                              | audio, drive → audio                                         | `WaveShaperNode` (soft/hard/fold curves), oversample 4x                                                                                                                          | auto                         |
+| **Noise**                                   | → audio                                                      | Looping `AudioBufferSourceNode` (white/pink/brown)                                                                                                                               | auto                         |
+| **Math**                                    | a, b → control                                               | add/sub: native summing/GainNode(−1); multiply: Gain with param driven by b; scale/offset; abs/min/max via worklet                                                               | auto                         |
+| **Comment**                                 | —                                                            | UI-only sticky note; ignored by engine                                                                                                                                           | —                            |
+| **Group (Subpatch)**                        | dynamic (from Inlet/Outlet)                                  | Flattened by compiler                                                                                                                                                            | —                            |
+| **Inlet / Outlet**                          | used inside groups                                           | Flattened by compiler                                                                                                                                                            | —                            |
+| **Sequencer** _(designed now, built later)_ | clock/gate in → NoteEvents (and pitch/gate outs)             | Look-ahead scheduler on the main thread emitting to NoteBus                                                                                                                      | global                       |
 
 ### 5.1 FM specifics
 
@@ -222,10 +224,10 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 1. **Flatten** — expand Group nodes recursively into a flat graph, rewriting Inlet/Outlet edges and namespacing node IDs (`group1/op2`). Drop Comment nodes.
 2. **Validate** — check port types, reject illegal cycles, and check there's exactly one Output node.
 3. **Resolve domains** — work out whether each node is _voice_ or _global_:
-   - The voice source (the Keyboard/MIDI In node) is `voice`, and so is every node downstream of it, except nodes that are global.
+   - The voice source (the Voices node) is `voice`, and so is every node downstream of it, except nodes that are global.
    - Global means pinned `global` on the node, or a `global` default domain (Output, Scope, LFO, Delay, Reverb). `defaultDomain: 'voice'` elsewhere is descriptive only: a node with no voice source upstream is global, so a drone isn't built once per voice.
    - Domain is set explicitly when `domain` ≠ `auto`.
-   - The voice count is the Keyboard's **Voices** param (1–16, default 8; 1 = mono legato).
+   - The voice count is the Voices node's **Voices** param (1–16, default 8; 1 = mono legato).
    - At a **voice → global** edge, every voice's output is summed into the global input. Each voice passes through an activity gate (0/1), so free voices are silent.
    - At a **global → voice** edge, one global signal fans out to every voice instance (e.g. a shared LFO).
 4. **Diff** — compare the new flattened graph with the previously built one by node ID and edge ID. The result is a set of ops: `addNode`, `removeNode`, `setParam`, `connect`, `disconnect`, `changeDomain`.
@@ -254,7 +256,7 @@ type NoteEvent =
 - **VoiceAllocator:** a fixed pool of N voices.
   - It picks a free voice first (least recently used). When none are free, it steals the oldest _released_ voice, then the oldest held voice. A note that is still sounding retriggers its own voice.
   - On steal or retrigger, the voice's gate drops for 5 ms, then the new note starts. Envelopes re-attack from their current level, so there's no click.
-  - With 1 voice, every note plays on voice 0 and the Keyboard does legato and last-note priority.
+  - With 1 voice, every note plays on voice 0 and the Voices node does legato and last-note priority.
 - On noteOn, a voice's pitch `ConstantSourceNode.offset` is set to `440·2^((n−69)/12)`, gate is set to 1 and velocity is set. On noteOff, gate is set to 0.
 - **Activity:** a voice is active from note-on until it is freed. Its activity gate opens at note-on, and fades out over ~5 ms when the voice is freed.
 - **Freeing:** a released voice is freed once every envelope in it reports idle (output below −80 dB) and at least 50 ms have passed since release. A voice with no envelope is freed at release. The ADSR worklet reports idle via `port.postMessage`, and the engine checks every 25 ms.
@@ -277,7 +279,7 @@ In test mode (`?test` in the URL, or `import.meta.env.MODE === 'test'`), the app
 - `getSpectrum()`
 - `getEngineStats()` returns sync and op counters, plus the op kinds of the last sync that changed something.
 - `getEngineSnapshot()` returns the node and edge ids live in the audio graph.
-- `getVoices()` returns `{ active, total }`; total is 0 without a Keyboard. `noteOn(n, v)` / `noteOff(n)` play notes.
+- `getVoices()` returns `{ active, total }`; total is 0 without a Voices node. `noteOn(n, v)` / `noteOff(n)` play notes.
 
 e2e tests use these to check behaviour instead of pixels. Playwright runs Chromium with `--mute-audio`: audio is still rendered and analysed, but nothing plays out loud.
 
@@ -343,7 +345,8 @@ CSS custom properties mirror Obsidian's dark theme variable names:
 
 ## 8. Persistence
 
-- **Format:** `PatchDoc` JSON, validated with `zod`. `schemaVersion` starts at 1, and an ordered `migrations[]` array upgrades old documents.
+- **Format:** `PatchDoc` JSON, validated with `zod`. `schemaVersion` is currently 2. An ordered `migrations[]` array (`src/persistence/migrations.ts`) upgrades old documents on load, one version at a time.
+  - **v1 → v2:** the old Keyboard node (note input and voice node in one) becomes a Voices node, keeping its id, wires and settings. A new Keyboard is wired to the start of its note chain.
 - **Library:** IndexedDB database `fm-synth`, with stores `patches` (keyed by id) and `session`.
 - **Saving is explicit** (Save / Save As in the patch toolbar, Ctrl+S). Tabs with changes since their last save show a dirty dot. Instead of autosaving into the library, the **session** (open tabs, unsaved edits, active tab) is written to IndexedDB shortly after every change and restored on the next load.
 - **Import/export:** `.fmpatch.json` files via file picker or drag-and-drop onto the window.

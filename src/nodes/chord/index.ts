@@ -10,7 +10,7 @@ export const chordNode: NodeDefinition = {
   type: 'chord',
   label: 'Chord',
   description:
-    'Turns each played note into a chord. Wire Notes out into the Keyboard’s Notes input; chain several to stack shapes.',
+    'Turns each played note into a chord. Put it between the Keyboard and the Voices node; chain several to stack shapes.',
   category: 'notes',
   icon: ListMusic,
   keywords: ['harmony', 'triad', 'voicing', 'inversion', 'notes', 'midi'],

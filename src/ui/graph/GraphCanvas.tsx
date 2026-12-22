@@ -80,6 +80,22 @@ function FlowEditor() {
           height: bottomRight.y - topLeft.y,
         };
         const size = estimateNodeSize(definition);
+        // A companion added alongside (Voices brings a Keyboard) is placed and revealed with it.
+        const companion = definition.companion;
+        const partner =
+          companion && !store.getState().doc.graph.nodes.some((n) => n.type === companion.type)
+            ? nodeRegistry.get(companion.type)
+            : undefined;
+        const partnerSize = partner ? estimateNodeSize(partner) : null;
+        const off = partner && companion ? companion.offset : { x: 0, y: 0 };
+        const left = Math.min(0, off.x);
+        const top = Math.min(0, off.y);
+        const block = partnerSize
+          ? {
+              width: Math.max(size.width, off.x + partnerSize.width) - left,
+              height: Math.max(size.height, off.y + partnerSize.height) - top,
+            }
+          : size;
         const obstacles = getNodes().map((n) => ({
           ...n.position,
           width: n.measured?.width ?? NODE_WIDTH,
@@ -95,13 +111,14 @@ function FlowEditor() {
           obstacles.push({ ...a, width: b.x - a.x, height: b.y - a.y });
         }
         const desired = {
-          x: visible.x + (visible.width - size.width) / 2,
-          y: visible.y + (visible.height - size.height) / 2,
+          x: visible.x + (visible.width - block.width) / 2,
+          y: visible.y + (visible.height - block.height) / 2,
         };
-        const position = findFreePosition(desired, size, obstacles, { bounds: visible });
+        const spot = findFreePosition(desired, block, obstacles, { bounds: visible });
+        const position = { x: spot.x - left, y: spot.y - top };
         const result = placeNode(type, position);
-        // No free spot in view: pan just enough to bring the new node fully into view.
-        const shift = scrollIntoView(visible, { ...position, ...size }, GRID_SIZE);
+        // No free spot in view: pan just enough to bring the new node(s) fully into view.
+        const shift = scrollIntoView(visible, { ...spot, ...block }, GRID_SIZE);
         if (result.ok && (shift.x !== 0 || shift.y !== 0)) {
           const viewport = getViewport();
           void setViewport({
@@ -114,7 +131,7 @@ function FlowEditor() {
       },
     });
     return () => setEditorApi(null);
-  }, [getNodes, getViewport, placeNode, screenToFlowPosition, setViewport]);
+  }, [getNodes, getViewport, placeNode, screenToFlowPosition, setViewport, store]);
 
   const isValidConnection = useCallback(
     (connection: Connection | Edge) => {

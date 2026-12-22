@@ -2,7 +2,8 @@ import { emptyGraph } from './graph';
 import { createId } from './ids';
 import type { Graph, PatchDoc } from './types';
 
-export const SCHEMA_VERSION = 1;
+/** Saved-patch format version; bump it with a migration in src/persistence/migrations.ts. */
+export const SCHEMA_VERSION = 2;
 export const DEFAULT_VOICES = 8;
 
 export function createPatchDoc(

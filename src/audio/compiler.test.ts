@@ -45,7 +45,7 @@ describe('compileGraph', () => {
 
   it('keeps edges into inputs that accept extra types (gate into a scope)', () => {
     const g = graph();
-    g.nodes.push(nodeRegistry.createNode('keyboard', { x: 0, y: 0 }, 'kb'));
+    g.nodes.push(nodeRegistry.createNode('voices', { x: 0, y: 0 }, 'kb'));
     g.nodes.push(nodeRegistry.createNode('scope', { x: 0, y: 0 }, 'sc'));
     g.edges = [
       { id: 'gate', source: { node: 'kb', port: 'gate' }, target: { node: 'sc', port: 'in1' } },
@@ -76,7 +76,7 @@ describe('compileGraph: voice domains', () => {
   const domains = (g: Graph) =>
     Object.fromEntries([...compileGraph(g).nodes.values()].map((c) => [c.id, c.domain]));
 
-  it('has no voices without a Keyboard: everything is global', () => {
+  it('has no voices without a Voices node: everything is global', () => {
     const g: Graph = {
       nodes: [n('operator', 'op'), n('output', 'out')],
       edges: [e('op.out', 'out.in')],
@@ -85,10 +85,10 @@ describe('compileGraph: voice domains', () => {
     expect(compileGraph(g).voiceCount).toBe(0);
   });
 
-  it('makes everything downstream of the Keyboard per-voice, up to global nodes', () => {
+  it('makes everything downstream of the Voices node per-voice, up to global nodes', () => {
     const g: Graph = {
       nodes: [
-        n('keyboard', 'kb'),
+        n('voices', 'kb'),
         n('envelope', 'env'),
         n('operator', 'op'),
         n('gain', 'vca'),
@@ -121,9 +121,9 @@ describe('compileGraph: voice domains', () => {
     expect(compileGraph(g).voiceCount).toBe(8);
   });
 
-  it('takes the voice count from the Keyboard', () => {
+  it('takes the voice count from the Voices node', () => {
     const g: Graph = {
-      nodes: [n('keyboard', 'kb', { params: { voices: 3 } }), n('operator', 'op')],
+      nodes: [n('voices', 'kb', { params: { voices: 3 } }), n('operator', 'op')],
       edges: [e('kb.pitch', 'op.pitch')],
     };
     expect(compileGraph(g).voiceCount).toBe(3);
@@ -132,7 +132,7 @@ describe('compileGraph: voice domains', () => {
   it('honours explicit domains on nodes', () => {
     const g: Graph = {
       nodes: [
-        n('keyboard', 'kb'),
+        n('voices', 'kb'),
         n('operator', 'shared', { domain: 'global' }),
         n('operator', 'pinned', { domain: 'voice' }),
       ],

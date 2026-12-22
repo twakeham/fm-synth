@@ -27,6 +27,7 @@ import { outputNode } from './output';
 import { reverbNode } from './reverb';
 import { scopeNode } from './scope';
 import type { NodeCategory, NodeDefinition } from './types';
+import { voicesNode } from './voices';
 
 export class NodeRegistry {
   private readonly definitions = new Map<string, NodeDefinition>();
@@ -103,6 +104,7 @@ export const ALL_NODE_DEFINITIONS: readonly NodeDefinition[] = [
   keyboardNode,
   chordNode,
   arpNode,
+  voicesNode,
   outputNode,
   operatorNode,
   noiseNode,

@@ -23,7 +23,12 @@ export interface Viewport {
 }
 
 export type AddNodeResult =
-  { ok: true; id: string } | { ok: false; reason: 'unknown-type' | 'singleton' };
+  | {
+      ok: true;
+      id: string;
+      /** A node added with it (see NodeDefinition.companion). */ companionId?: string;
+    }
+  | { ok: false; reason: 'unknown-type' | 'singleton' };
 
 export interface PatchState {
   doc: PatchDoc;
@@ -120,13 +125,34 @@ export function createPatchStore(
       inLibrary: options.inLibrary ?? false,
 
       addNode: (type, position) => {
-        if (!registry.get(type)) return { ok: false, reason: 'unknown-type' };
+        const definition = registry.get(type);
+        if (!definition) return { ok: false, reason: 'unknown-type' };
         if (!canAddNodeType(get().doc.graph, type, registry)) {
           return { ok: false, reason: 'singleton' };
         }
         const node = registry.createNode(type, position);
-        updateGraph((g) => ops.addNode(g, node));
-        return { ok: true, id: node.id };
+        const companion = definition.companion;
+        const partner =
+          companion &&
+          registry.get(companion.type) &&
+          !get().doc.graph.nodes.some((n) => n.type === companion.type)
+            ? registry.createNode(companion.type, {
+                x: position.x + companion.offset.x,
+                y: position.y + companion.offset.y,
+              })
+            : null;
+        updateGraph((g) => {
+          let next = ops.addNode(g, node);
+          if (partner && companion) {
+            next = ops.addEdge(ops.addNode(next, partner), {
+              id: createId('edge'),
+              source: { node: partner.id, port: companion.output },
+              target: { node: node.id, port: companion.input },
+            });
+          }
+          return next;
+        });
+        return { ok: true, id: node.id, ...(partner ? { companionId: partner.id } : {}) };
       },
 
       removeElements: ({ nodes = [], edges = [] }) => {
