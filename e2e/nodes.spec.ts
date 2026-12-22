@@ -153,3 +153,23 @@ test('an LFO modulates an operator, shared or per voice', async ({ page }) => {
   await mode.selectOption('global');
   await expectAudible(page);
 });
+
+test('a Filter darkens an operator, and Noise is audible', async ({ page }) => {
+  const op = await addNode(page, 'operator');
+  const filter = await addNode(page, 'filter');
+  const output = await nodeId(page, 'output');
+  await wire(page, op, 'out', filter, 'in');
+  await wire(page, filter, 'out', output, 'in');
+  await expectPeakNear(page, 440);
+  const open = await spectrumDbAt(page, 440);
+
+  // Cutoff right down (20 Hz low-pass): 440 Hz drops by over 40 dB.
+  await nodeEl(page, filter).getByRole('slider', { name: 'Filter Cutoff' }).focus();
+  await page.keyboard.press('Home');
+  await expect.poll(() => spectrumDbAt(page, 440)).toBeLessThan(open - 40);
+
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
+  const noise = await addNode(page, 'noise');
+  await wire(page, noise, 'out', output, 'in');
+  await expectAudible(page);
+});

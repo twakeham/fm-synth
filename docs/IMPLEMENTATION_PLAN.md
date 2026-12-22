@@ -354,6 +354,17 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 Rate and depth, unipolar range, Sync from a note's gate restarts the cycle, per-voice LFOs are silent until notes play and sum per voice.
 - 🌐 LFO tremolo on an operator gives sidebands at 440 ± rate; Mode → Per voice (no notes) goes silent; back to Shared is audible again.
 
+### 5c — Filter and Noise ✅
+
+- **Filter** is an `fm-filter` AudioWorklet around a Simper TPT state-variable filter (`Svf`), not `BiquadFilterNode`, because the native node's Q is in dB for low/high-pass, so a Q socket would mean different things per type.
+  - Low/high-pass at 12 dB/octave, unity-peak band-pass, notch; Q means the same for every type.
+  - Cutoff and Q are a-rate (modulatable in Hz / Q) and stay stable under audio-rate modulation. Cutoff is clamped to 10 Hz…0.49 × sample rate.
+- **Noise**: looping 4 s buffers per colour (white, Kellet pink, leaky-integrator brown), DC-removed, peak-normalised and cached per context. Each instance starts at a random offset. Changing colour swaps the source.
+- Help: Cutoff socket in Hz, Q per type, a subtractive tip; Noise level and normalisation.
+- 🧪 `Svf`: LP/HP −3 dB at cutoff and −24 dB two octaves out, BP unity peak, notch null, resonance gain = Q, stability under wild modulation. `generateNoise`: 0 / −6 / −12 dB over two octaves for white / pink / brown; peak 1 and no DC.
+- 🔊 Filter passes/attenuates through the runtime, type switching, Constant → Cutoff socket opens it by the right Hz. Noise level and finiteness; brown has far less energy above 4 kHz than white.
+- 🌐 Filter cutoff knob to minimum drops a 440 Hz tone by over 40 dB; Noise is audible.
+
 ## Phase 6 — Inspector, controls & visualisers
 
 - Right sidebar inspector: grouped params for the selected node, with a numeric entry, unit display, modulation list (incoming edges with amount knobs), and a domain selector.

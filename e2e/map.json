@@ -43,6 +43,8 @@
   "src/ui/scope/": ["e2e/scope-panel.spec.ts"],
   "src/nodes/operator/": ["e2e/nodes.spec.ts", "e2e/audio.spec.ts", "e2e/keyboard.spec.ts"],
   "src/nodes/lfo/": ["e2e/nodes.spec.ts"],
+  "src/nodes/filter/": ["e2e/nodes.spec.ts"],
+  "src/nodes/noise/": ["e2e/nodes.spec.ts"],
   "src/nodes/gain/": ["e2e/nodes.spec.ts"],
   "src/nodes/mixer/": ["e2e/nodes.spec.ts"],
   "src/nodes/constant/": ["e2e/nodes.spec.ts"],
