@@ -1,7 +1,9 @@
 import { Calculator } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { createMathAudio } from './audio';
 import { mathHelp } from './help';
+import workletUrl from './math.worklet.ts?worker&url';
 
 export const mathNode: NodeDefinition = {
   type: 'math',
@@ -30,5 +32,7 @@ export const mathNode: NodeDefinition = {
     num('scale', 'Scale', -10, 10, 1),
     num('offset', 'Offset', -10, 10, 0),
   ],
+  createAudio: createMathAudio,
+  worklets: [workletUrl],
   help: mathHelp,
 };

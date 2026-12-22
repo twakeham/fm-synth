@@ -45,6 +45,7 @@
   "src/nodes/lfo/": ["e2e/nodes.spec.ts"],
   "src/nodes/filter/": ["e2e/nodes.spec.ts"],
   "src/nodes/noise/": ["e2e/nodes.spec.ts"],
+  "src/nodes/math/": ["e2e/nodes.spec.ts"],
   "src/nodes/gain/": ["e2e/nodes.spec.ts"],
   "src/nodes/mixer/": ["e2e/nodes.spec.ts"],
   "src/nodes/constant/": ["e2e/nodes.spec.ts"],

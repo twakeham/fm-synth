@@ -322,7 +322,7 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🧪 Help completeness for all node types; HelpPanel: guide, node help with live connections/values/options and the domain badge, unbuilt badge, wire help, multiple selection.
 - 🌐 Help is the default tab and follows the selection (new nodes, canvas clicks, deselecting); the tab choice survives a reload.
 
-## Phase 5 — FM essentials & modulation sources
+## Phase 5 — FM essentials & modulation sources ✅
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.
 - `fm-operator` worklet for self-feedback.
@@ -364,6 +364,15 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🧪 `Svf`: LP/HP −3 dB at cutoff and −24 dB two octaves out, BP unity peak, notch null, resonance gain = Q, stability under wild modulation. `generateNoise`: 0 / −6 / −12 dB over two octaves for white / pink / brown; peak 1 and no DC.
 - 🔊 Filter passes/attenuates through the runtime, type switching, Constant → Cutoff socket opens it by the right Hz. Noise level and finiteness; brown has far less energy above 4 kHz than white.
 - 🌐 Filter cutoff knob to minimum drops a 440 Hz tone by over 40 dB; Noise is audible.
+
+### 5d — Math ✅
+
+- `fm-math` AudioWorklet: `op(A, B) × scale + offset` per sample (add, subtract, multiply, min, max, abs). Unconnected inputs read 0; Scale and Offset are modulatable a-rate params. Because it runs per sample it also processes audio (A × B = ring modulation).
+- Help: Scale/Offset sockets, ring-mod and vibrato-combining tips.
+- 🔊 Every op on constant inputs, scale then offset with an unconnected input, Scale socket modulation.
+- 🌐 Two operators through Math A × B: sum and difference tones present, 440 Hz gone.
+
+Phase 5 is complete: every source, modulator and utility node now makes sound. Effects (Delay, Reverb, Distortion) remain "No sound yet" until Phase 7.
 
 ## Phase 6 — Inspector, controls & visualisers
 

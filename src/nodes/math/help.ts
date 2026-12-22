@@ -7,8 +7,9 @@ export const mathHelp: NodeHelp = {
   outputs: { out: 'The result.' },
   params: {
     op: 'What to do with A and B.',
-    scale: 'Multiplies the result.',
-    offset: 'Added after scaling.',
+    scale:
+      'Multiplies the result. Its socket adds to Scale: wire an envelope in to make a modulation grow over each note.',
+    offset: 'Added after scaling: shifts the result up or down.',
   },
   options: {
     op: {
@@ -20,4 +21,8 @@ export const mathHelp: NodeHelp = {
       abs: 'A without its sign (|A|): turns a bipolar wave into a positive one.',
     },
   },
+  tips: [
+    'Math works on every sample, so it handles audio too: A × B on two operators is a ring modulator (only the sum and difference frequencies remain).',
+    'LFO + envelope with Add, into a single socket, gives vibrato that also bends at the start of each note.',
+  ],
 };

@@ -173,3 +173,24 @@ test('a Filter darkens an operator, and Noise is audible', async ({ page }) => {
   await wire(page, noise, 'out', output, 'in');
   await expectAudible(page);
 });
+
+test('Math A × B ring-modulates two operators', async ({ page }) => {
+  const a = await addNode(page, 'operator');
+  const b = await addNode(page, 'operator');
+  const math = await addNode(page, 'math');
+  await nodeEl(page, b).getByRole('slider', { name: 'Operator Ratio' }).focus();
+  await page.keyboard.press('PageUp');
+  const bHz = 440 * (await param(page, b, 'ratio'));
+  await nodeEl(page, math).getByRole('combobox', { name: 'Math Op' }).selectOption('multiply');
+
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
+  await wire(page, a, 'out', math, 'a');
+  await wire(page, b, 'out', math, 'b');
+  await wire(page, math, 'out', await nodeId(page, 'output'), 'in');
+  await expect.poll(() => getGraph(page).then((g) => g.edges.length)).toBe(3);
+
+  // sin × sin: only the sum and difference frequencies, not the inputs.
+  await expect.poll(() => spectrumDbAt(page, 440 + bHz)).toBeGreaterThan(-40);
+  await expect.poll(() => spectrumDbAt(page, Math.abs(bHz - 440))).toBeGreaterThan(-40);
+  expect(await spectrumDbAt(page, 440)).toBeLessThan(-60);
+});
