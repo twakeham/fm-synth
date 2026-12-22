@@ -1,6 +1,7 @@
 import { Funnel } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { filterHelp } from './help';
 
 export const filterNode: NodeDefinition = {
   type: 'filter',
@@ -27,4 +28,5 @@ export const filterNode: NodeDefinition = {
     num('cutoff', 'Cutoff', 20, 20000, 2000, { unit: 'Hz', curve: 'exponential' }),
     num('q', 'Q', 0.1, 30, 0.707, { curve: 'exponential' }),
   ],
+  help: filterHelp,
 };

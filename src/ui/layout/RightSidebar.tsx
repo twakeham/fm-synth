@@ -1,13 +1,22 @@
-import { SlidersHorizontal } from 'lucide-react';
-import { DEFAULT_RIGHT_WIDTH, useUiStore } from '@/state/uiStore';
+import { CircleHelp, SlidersHorizontal } from 'lucide-react';
+import { DEFAULT_RIGHT_WIDTH, useUiStore, type RightSidebarView } from '@/state/uiStore';
+import { HelpPanel } from '@/ui/help/HelpPanel';
 import { ResizeHandle } from './ResizeHandle';
+
+const VIEWS: { id: RightSidebarView; label: string; icon: typeof CircleHelp }[] = [
+  { id: 'inspector', label: 'Inspector', icon: SlidersHorizontal },
+  { id: 'help', label: 'Help', icon: CircleHelp },
+];
 
 export function RightSidebar() {
   const open = useUiStore((s) => s.rightSidebarOpen);
   const width = useUiStore((s) => s.rightSidebarWidth);
+  const view = useUiStore((s) => s.rightSidebarView);
   const setWidth = useUiStore((s) => s.setRightSidebarWidth);
+  const showView = useUiStore((s) => s.showRightSidebarView);
 
   if (!open) return null;
+  const active = VIEWS.find((v) => v.id === view) ?? VIEWS[0]!;
 
   return (
     <>
@@ -25,15 +34,42 @@ export function RightSidebar() {
         aria-label="Right sidebar"
         data-testid="right-sidebar"
       >
-        <div className="sidebar-header">
-          <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span className="sidebar-title">Inspector</span>
+        <div className="sidebar-header" role="tablist" aria-label="Right sidebar views">
+          {VIEWS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              aria-label={label}
+              title={label}
+              className={`clickable-icon${view === id ? ' is-active' : ''}`}
+              data-testid={`right-sidebar-tab-${id}`}
+              onClick={() => showView(id)}
+            >
+              <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ))}
+          <span className="sidebar-tab-title">{active.label}</span>
         </div>
-        <div className="sidebar-content">
-          <div className="empty-state">
-            <div>No node selected</div>
-            <div className="empty-state-hint">Select a node to edit its parameters.</div>
-          </div>
+        <div
+          className="sidebar-content"
+          role="tabpanel"
+          aria-label={active.label}
+          data-testid={`right-sidebar-view-${view}`}
+        >
+          {view === 'help' ? (
+            <HelpPanel />
+          ) : (
+            <div className="empty-state">
+              <SlidersHorizontal size={28} strokeWidth={1.5} aria-hidden="true" />
+              <div>Inspector</div>
+              <div className="empty-state-hint">
+                Coming soon: edit the selected node’s settings here. Meanwhile, the Help tab
+                explains each node.
+              </div>
+            </div>
+          )}
         </div>
       </aside>
     </>

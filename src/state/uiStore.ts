@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 export type LeftSidebarView = 'nodes' | 'patches';
+export type RightSidebarView = 'inspector' | 'help';
 export type BottomPanelView = 'keyboard' | 'scope';
 
 export const SIDEBAR_MIN_WIDTH = 180;
@@ -21,6 +22,7 @@ export interface LayoutState {
   rightSidebarWidth: number;
   bottomPanelHeight: number;
   leftSidebarView: LeftSidebarView;
+  rightSidebarView: RightSidebarView;
   bottomPanelView: BottomPanelView;
 }
 
@@ -58,6 +60,8 @@ export interface UiState extends PersistedUiState {
   setBottomPanelHeight: (height: number) => void;
   /** Opens the left sidebar on the given view, or collapses it if already showing that view. */
   showLeftSidebarView: (view: LeftSidebarView, options?: { toggle?: boolean }) => void;
+  /** Opens the right sidebar on the given view. */
+  showRightSidebarView: (view: RightSidebarView) => void;
   /** Opens the bottom panel on the given view. */
   showBottomPanelView: (view: BottomPanelView) => void;
   setScopePanel: (settings: Partial<ScopePanelSettings>) => void;
@@ -75,6 +79,8 @@ export const DEFAULT_LAYOUT: LayoutState = {
   rightSidebarWidth: DEFAULT_RIGHT_WIDTH,
   bottomPanelHeight: DEFAULT_BOTTOM_HEIGHT,
   leftSidebarView: 'nodes',
+  // Help until the Inspector has content (Phase 6).
+  rightSidebarView: 'help',
   bottomPanelView: 'keyboard',
 };
 
@@ -113,6 +119,7 @@ export const useUiStore = create<UiState>()(
         }
       },
       showBottomPanelView: (view) => set({ bottomPanelOpen: true, bottomPanelView: view }),
+      showRightSidebarView: (view) => set({ rightSidebarOpen: true, rightSidebarView: view }),
       setScopePanel: (settings) => set((s) => ({ scopePanel: { ...s.scopePanel, ...settings } })),
       setKeyboardOctave: (octave) =>
         set({
@@ -136,6 +143,7 @@ export const useUiStore = create<UiState>()(
         rightSidebarWidth: s.rightSidebarWidth,
         bottomPanelHeight: s.bottomPanelHeight,
         leftSidebarView: s.leftSidebarView,
+        rightSidebarView: s.rightSidebarView,
         bottomPanelView: s.bottomPanelView,
         snapToGrid: s.snapToGrid,
         showMinimap: s.showMinimap,

@@ -1,6 +1,7 @@
 import { ListMusic } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { chordHelp } from './help';
 import { ChordBody } from './ChordBody';
 import { CHORD_SHAPES, VOICINGS } from './chords';
 import { createChordProcessor } from './processor';
@@ -41,4 +42,5 @@ export const chordNode: NodeDefinition = {
   bodyLabel: 'chord preview',
   noteInput: 'in',
   createNoteProcessor: createChordProcessor,
+  help: chordHelp,
 };

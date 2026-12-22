@@ -2,6 +2,7 @@ import { Layers } from 'lucide-react';
 import { DEFAULT_VOICE_COUNT } from '@/audio/voices';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { voicesHelp } from './help';
 import { createVoicesAudio } from './audio';
 
 export const voicesNode: NodeDefinition = {
@@ -36,4 +37,5 @@ export const voicesNode: NodeDefinition = {
   // Notes have to come from somewhere: dropping in Voices brings a wired Keyboard along.
   companion: { type: 'keyboard', output: 'notes', input: 'notes', offset: { x: -240, y: 0 } },
   createAudio: createVoicesAudio,
+  help: voicesHelp,
 };

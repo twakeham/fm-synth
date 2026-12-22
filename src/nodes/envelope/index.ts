@@ -1,6 +1,7 @@
 import { ChartSpline } from 'lucide-react';
 import { port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { envelopeHelp } from './help';
 import { createEnvelopeAudio } from './audio';
 import { EnvelopeBody } from './EnvelopeBody';
 import workletUrl from './envelope.worklet.ts?worker&url';
@@ -28,4 +29,5 @@ export const envelopeNode: NodeDefinition = {
   bodyLabel: 'envelope graph',
   worklets: [workletUrl],
   createAudio: createEnvelopeAudio,
+  help: envelopeHelp,
 };

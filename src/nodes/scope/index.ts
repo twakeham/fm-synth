@@ -1,6 +1,7 @@
 import { Activity } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { scopeHelp } from './help';
 import { SCOPE_CHANNELS, createScopeAudio, scopeInputId, scopeOutputId } from './audio';
 import { SCOPE_RANGES, formatRange } from './options';
 import { ScopeBody } from './ScopeBody';
@@ -46,4 +47,5 @@ export const scopeNode: NodeDefinition = {
   Body: ScopeBody,
   bodyLabel: 'scope display',
   createAudio: createScopeAudio,
+  help: scopeHelp,
 };

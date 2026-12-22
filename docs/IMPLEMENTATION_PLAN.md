@@ -308,6 +308,20 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 The DSP helpers build Keyboard → [processors] → Voices (`noteInput`). A broken chain plays nothing.
 - 🌐 Adding Voices brings a wired Keyboard; the chord and arp patches are wired Keyboard → Chord/Arp → Voices; an old v1 patch file imports as Keyboard → Voices and plays 440 Hz.
 
+### Right sidebar tabs and node Help ✅
+
+- The right sidebar has **Inspector** (placeholder until Phase 6) and **Help** tabs. The tab is remembered (`uiStore.rightSidebarView`); Help is the default for now.
+- **Help follows the selection** in the active patch:
+  - **One node:** its summary; every input and output with its socket colour and type, and what it's connected to (with modulation depth).
+  - **Every setting:** its current value, range and default; whether it's modulatable (with the maximum depth) and what modulates it; and enum options with explanations and the current one marked.
+  - **Badges and tips:** "Per voice" or "Shared" (from domain resolution), "No sound yet" for nodes whose audio isn't built, and tips.
+  - **One wire:** what it connects and, for modulation wires, what the depth means.
+  - **Several nodes:** asks you to pick one.
+  - **Nothing selected:** a patching guide with a socket-colour legend and what connects to what.
+- **Content:** each node's `help` (`NodeHelp`: summary, inputs, outputs, params, options, tips) lives in its folder's `help.ts`. `help` is required on `NodeDefinition`, and a registry test checks that every port, param and enum option is covered, with no stale entries. Help text reflects current behaviour, e.g. FM via the Freq socket until Phase 5.
+- 🧪 Help completeness for all node types; HelpPanel: guide, node help with live connections/values/options and the domain badge, unbuilt badge, wire help, multiple selection.
+- 🌐 Help is the default tab and follows the selection (new nodes, canvas clicks, deselecting); the tab choice survives a reload.
+
 ## Phase 5 — FM essentials & modulation sources
 
 - Operator: ratio/fixed modes, detune, waveform, FM input with index semantics (pitch-tracked depth), AM input.

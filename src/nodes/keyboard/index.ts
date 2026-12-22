@@ -1,6 +1,7 @@
 import { Piano } from 'lucide-react';
 import { port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { keyboardHelp } from './help';
 
 export const keyboardNode: NodeDefinition = {
   type: 'keyboard',
@@ -16,4 +17,5 @@ export const keyboardNode: NodeDefinition = {
   inputs: [],
   outputs: [port('notes', 'Notes', 'notes')],
   params: [],
+  help: keyboardHelp,
 };

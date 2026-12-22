@@ -304,6 +304,9 @@ e2e tests use these to check behaviour instead of pixels. Playwright runs Chromi
 
 - **Ribbon (far left):** toggle left sidebar, command palette, new patch, audio on/off (panic), settings.
 - **Sidebars:** collapsible and resizable. Their widths are saved to localStorage.
+- **Right sidebar tabs:**
+  - **Inspector:** the selected node's settings (Phase 6).
+  - **Help:** follows the selection. It explains the node's purpose, each socket (with live connections), each setting (value, range, default, options, modulation), and tips. A selected wire gets its own explanation; with nothing selected it shows a patching guide and socket-colour legend. Each node's text is its definition's `help` field (`src/nodes/<type>/help.ts`), checked for completeness by tests.
 - **Tabs:** several open patches, each with its own undo history. Only the active tab drives the audio engine.
 - **Command palette (Ctrl/Cmd+P):** fuzzy search over commands (add node X, new patch, export, toggle sidebars, panic…).
 

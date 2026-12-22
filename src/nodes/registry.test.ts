@@ -50,6 +50,26 @@ describe('node registry', () => {
         expect(NODE_CATEGORIES.map((c) => c.id)).toContain(definition.category);
       });
 
+      it('has help for every socket, setting and option, and none for things it lacks', () => {
+        const { help } = definition;
+        expect(help.summary.length).toBeGreaterThan(20);
+        const ids = (ports: readonly { id: string }[]) => ports.map((p) => p.id).sort();
+        expect(Object.keys(help.inputs ?? {}).sort()).toEqual(ids(definition.inputs));
+        expect(Object.keys(help.outputs ?? {}).sort()).toEqual(ids(definition.outputs));
+        for (const spec of definition.params) {
+          expect(help.params?.[spec.id] ?? spec.description, spec.id).toBeTruthy();
+          if (spec.kind === 'enum') {
+            expect(Object.keys(help.options?.[spec.id] ?? {}).sort(), spec.id).toEqual(
+              spec.options.map((o) => o.value).sort(),
+            );
+          }
+        }
+        const paramIds = new Set(definition.params.map((p) => p.id));
+        for (const id of [...Object.keys(help.params ?? {}), ...Object.keys(help.options ?? {})]) {
+          expect(paramIds, `stale help for ${id}`).toContain(id);
+        }
+      });
+
       it('has unique ids across inputs, outputs and param modulation inputs', () => {
         const ports = nodeRegistry.getPorts(definition.type)!;
         const inputIds = ports.inputs.map((p) => p.id);

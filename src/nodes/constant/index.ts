@@ -1,6 +1,7 @@
 import { Hash } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { constantHelp } from './help';
 import { createConstantAudio } from './audio';
 
 export const constantNode: NodeDefinition = {
@@ -15,4 +16,5 @@ export const constantNode: NodeDefinition = {
   outputs: [port('out', 'Out', 'control')],
   params: [num('value', 'Value', -1000, 1000, 1)],
   createAudio: createConstantAudio,
+  help: constantHelp,
 };

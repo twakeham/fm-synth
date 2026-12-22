@@ -1,6 +1,7 @@
 import { AudioWaveform } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { operatorHelp } from './help';
 import { createOperatorAudio } from './audio';
 
 export const operatorNode: NodeDefinition = {
@@ -44,4 +45,5 @@ export const operatorNode: NodeDefinition = {
     }),
   ],
   createAudio: createOperatorAudio,
+  help: operatorHelp,
 };

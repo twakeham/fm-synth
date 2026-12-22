@@ -1,6 +1,7 @@
 import { WavesHorizontal } from 'lucide-react';
 import { choice, num, port, toggle } from '../spec';
 import type { NodeDefinition } from '../types';
+import { lfoHelp } from './help';
 
 export const lfoNode: NodeDefinition = {
   type: 'lfo',
@@ -29,4 +30,5 @@ export const lfoNode: NodeDefinition = {
     num('depth', 'Depth', 0, 1, 1),
     toggle('bipolar', 'Bipolar', true),
   ],
+  help: lfoHelp,
 };

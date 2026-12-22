@@ -1,6 +1,7 @@
 import { Repeat2 } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { delayHelp } from './help';
 
 export const delayNode: NodeDefinition = {
   type: 'delay',
@@ -17,4 +18,5 @@ export const delayNode: NodeDefinition = {
     num('feedback', 'Feedback', 0, 0.95, 0.4),
     num('mix', 'Mix', 0, 1, 0.3),
   ],
+  help: delayHelp,
 };

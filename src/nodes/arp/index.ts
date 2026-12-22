@@ -1,6 +1,7 @@
 import { AudioLines } from 'lucide-react';
 import { choice, num, port, toggle } from '../spec';
 import type { NodeDefinition } from '../types';
+import { arpHelp } from './help';
 import { ArpBody } from './ArpBody';
 import { ARP_DIVISIONS, ARP_MODES } from './patterns';
 import { createArpProcessor } from './processor';
@@ -45,4 +46,5 @@ export const arpNode: NodeDefinition = {
   bodyLabel: 'pattern preview',
   noteInput: 'in',
   createNoteProcessor: createArpProcessor,
+  help: arpHelp,
 };

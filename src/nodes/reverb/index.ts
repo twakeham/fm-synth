@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { reverbHelp } from './help';
 
 export const reverbNode: NodeDefinition = {
   type: 'reverb',
@@ -19,4 +20,5 @@ export const reverbNode: NodeDefinition = {
     num('damping', 'Damping', 0, 1, 0.5, { modulatable: false }),
     num('mix', 'Mix', 0, 1, 0.3),
   ],
+  help: reverbHelp,
 };

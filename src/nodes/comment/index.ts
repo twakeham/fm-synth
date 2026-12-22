@@ -1,5 +1,6 @@
 import { StickyNote } from 'lucide-react';
 import type { NodeDefinition } from '../types';
+import { commentHelp } from './help';
 
 export const commentNode: NodeDefinition = {
   type: 'comment',
@@ -14,4 +15,5 @@ export const commentNode: NodeDefinition = {
   outputs: [],
   params: [],
   defaultData: () => ({ text: '' }),
+  help: commentHelp,
 };

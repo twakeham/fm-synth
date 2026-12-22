@@ -19,6 +19,22 @@ export const NODE_CATEGORIES: readonly { id: NodeCategory; label: string }[] = [
 ];
 
 /**
+ * Text for the node's Help tab. Every input, output and parameter needs an
+ * entry (a param may rely on its spec's `description` instead), and every enum
+ * option an explanation; registry tests enforce this.
+ */
+export interface NodeHelp {
+  /** What the node is for, in a sentence or three. */
+  summary: string;
+  inputs?: Readonly<Record<string, string>>;
+  outputs?: Readonly<Record<string, string>>;
+  params?: Readonly<Record<string, string>>;
+  /** Per enum param: option value → what it does. */
+  options?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  tips?: readonly string[];
+}
+
+/**
  * Self-contained description of a node type. Nodes without `createAudio`
  * are silent (UI-only like Comment, or audio not implemented yet).
  * Phase 6 adds an optional custom `Body` component.
@@ -71,6 +87,8 @@ export interface NodeDefinition {
   noteInput?: string;
   /** For note processors (e.g. Chord): transforms note events before voices play them. */
   createNoteProcessor?: NoteProcessorFactory;
+  /** Help-tab text (right sidebar). */
+  help: NodeHelp;
 }
 
 export interface NodeBodyProps {

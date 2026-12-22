@@ -1,6 +1,7 @@
 import { AudioLines } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { noiseHelp } from './help';
 
 export const noiseNode: NodeDefinition = {
   type: 'noise',
@@ -25,4 +26,5 @@ export const noiseNode: NodeDefinition = {
     ),
     num('level', 'Level', 0, 1, 0.5),
   ],
+  help: noiseHelp,
 };

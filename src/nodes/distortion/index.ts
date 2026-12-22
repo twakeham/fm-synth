@@ -1,6 +1,7 @@
 import { Zap } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { distortionHelp } from './help';
 
 export const distortionNode: NodeDefinition = {
   type: 'distortion',
@@ -26,4 +27,5 @@ export const distortionNode: NodeDefinition = {
     num('drive', 'Drive', 1, 100, 4, { curve: 'exponential' }),
     num('mix', 'Mix', 0, 1, 1),
   ],
+  help: distortionHelp,
 };

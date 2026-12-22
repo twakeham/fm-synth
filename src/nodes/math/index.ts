@@ -1,6 +1,7 @@
 import { Calculator } from 'lucide-react';
 import { choice, num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { mathHelp } from './help';
 
 export const mathNode: NodeDefinition = {
   type: 'math',
@@ -29,4 +30,5 @@ export const mathNode: NodeDefinition = {
     num('scale', 'Scale', -10, 10, 1),
     num('offset', 'Offset', -10, 10, 0),
   ],
+  help: mathHelp,
 };
