@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 2,
+  "id": "example-3-op-fm-bell",
+  "name": "3-Op FM Bell",
+  "settings": { "voices": 8 },
+  "meta": {
+    "created": "2026-12-22T08:30:00.000Z",
+    "modified": "2026-12-22T08:30:00.000Z",
+    "tags": ["example", "fm", "bell"]
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": "keys",
+        "type": "keyboard",
+        "position": { "x": 0, "y": 380 },
+        "params": {}
+      },
+      {
+        "id": "voices",
+        "type": "voices",
+        "position": { "x": 260, "y": 340 },
+        "params": { "voices": 8, "transpose": 0 }
+      },
+      {
+        "id": "mod2",
+        "type": "operator",
+        "label": "Mod 2 (x7)",
+        "position": { "x": 580, "y": 0 },
+        "params": { "waveform": "sine", "mode": "ratio", "ratio": 7, "level": 0.6 }
+      },
+      {
+        "id": "mod1",
+        "type": "operator",
+        "label": "Mod 1 (x3.5)",
+        "position": { "x": 900, "y": 0 },
+        "params": { "waveform": "sine", "mode": "ratio", "ratio": 3.5, "level": 0 }
+      },
+      {
+        "id": "carrier",
+        "type": "operator",
+        "label": "Carrier (x1)",
+        "position": { "x": 1220, "y": 0 },
+        "params": { "waveform": "sine", "mode": "ratio", "ratio": 1, "level": 0.5 }
+      },
+      {
+        "id": "brightness",
+        "type": "envelope",
+        "label": "Brightness env",
+        "position": { "x": 900, "y": 420 },
+        "params": {
+          "attack": 0.002,
+          "decay": 1.5,
+          "sustain": 0.1,
+          "release": 0.8,
+          "velocitySens": 0.7,
+          "curve": "exponential"
+        }
+      },
+      {
+        "id": "amp",
+        "type": "envelope",
+        "label": "Amp env",
+        "position": { "x": 1220, "y": 420 },
+        "params": {
+          "attack": 0.002,
+          "decay": 3.5,
+          "sustain": 0,
+          "release": 1.5,
+          "velocitySens": 0.5,
+          "curve": "exponential"
+        }
+      },
+      {
+        "id": "vca",
+        "type": "gain",
+        "label": "VCA",
+        "position": { "x": 1540, "y": 40 },
+        "params": { "gain": 0 }
+      },
+      {
+        "id": "scope",
+        "type": "scope",
+        "position": { "x": 1540, "y": 260 },
+        "params": { "mode": "scope", "range": "1", "window": 10 }
+      },
+      {
+        "id": "out",
+        "type": "output",
+        "position": { "x": 1900, "y": 80 },
+        "params": { "volume": 0.8 }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-notes",
+        "source": { "node": "keys", "port": "notes" },
+        "target": { "node": "voices", "port": "notes" }
+      },
+      {
+        "id": "e-pitch-m2",
+        "source": { "node": "voices", "port": "pitch" },
+        "target": { "node": "mod2", "port": "pitch" }
+      },
+      {
+        "id": "e-pitch-m1",
+        "source": { "node": "voices", "port": "pitch" },
+        "target": { "node": "mod1", "port": "pitch" }
+      },
+      {
+        "id": "e-pitch-c",
+        "source": { "node": "voices", "port": "pitch" },
+        "target": { "node": "carrier", "port": "pitch" }
+      },
+      {
+        "id": "e-m2-m1",
+        "source": { "node": "mod2", "port": "out" },
+        "target": { "node": "mod1", "port": "frequency" },
+        "amount": 250
+      },
+      {
+        "id": "e-m1-c",
+        "source": { "node": "mod1", "port": "out" },
+        "target": { "node": "carrier", "port": "frequency" },
+        "amount": 900
+      },
+      {
+        "id": "e-bright-level",
+        "source": { "node": "brightness", "port": "out" },
+        "target": { "node": "mod1", "port": "level" },
+        "amount": 1
+      },
+      {
+        "id": "e-gate-bright",
+        "source": { "node": "voices", "port": "gate" },
+        "target": { "node": "brightness", "port": "gate" }
+      },
+      {
+        "id": "e-gate-amp",
+        "source": { "node": "voices", "port": "gate" },
+        "target": { "node": "amp", "port": "gate" }
+      },
+      {
+        "id": "e-vel-bright",
+        "source": { "node": "voices", "port": "velocity" },
+        "target": { "node": "brightness", "port": "velocity" }
+      },
+      {
+        "id": "e-vel-amp",
+        "source": { "node": "voices", "port": "velocity" },
+        "target": { "node": "amp", "port": "velocity" }
+      },
+      {
+        "id": "e-c-vca",
+        "source": { "node": "carrier", "port": "out" },
+        "target": { "node": "vca", "port": "in" }
+      },
+      {
+        "id": "e-amp-vca",
+        "source": { "node": "amp", "port": "out" },
+        "target": { "node": "vca", "port": "gain" },
+        "amount": 1
+      },
+      {
+        "id": "e-vca-scope",
+        "source": { "node": "vca", "port": "out" },
+        "target": { "node": "scope", "port": "in1" }
+      },
+      {
+        "id": "e-scope-out",
+        "source": { "node": "scope", "port": "out1" },
+        "target": { "node": "out", "port": "in" }
+      }
+    ]
+  }
+}

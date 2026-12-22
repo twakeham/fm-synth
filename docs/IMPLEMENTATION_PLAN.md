@@ -364,6 +364,7 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
   - They're restored before the first render. Damaged tabs are skipped.
 - Notices (top-right toasts) and modal prompt/confirm dialogs.
 - Still to do in Phase 8: drag-and-drop import, factory presets, and the patch browser in the left sidebar.
+- **Examples:** `examples/*.fmpatch.json` hold importable example patches, starting with a 3-operator FM bell. `src/persistence/examples.dsp.test.ts` checks that every example parses, is fully wired (every edge compiles; notes reach the voices) and plays an audible, finite note that dies away after release. For the bell it also checks that the FM sidebands fade with the brightness envelope. These become the seed of the factory presets.
 - 🧪 Schema round trip, readable errors, damaged-field paths, newer-format refusal, migrations, file names. Library CRUD and ordering (`fake-indexeddb`). Session capture/restore and damaged tabs. Store dirty/baseline behaviour. Patch store registry (open by doc, find by patch id, change listeners). Actions: save, Save As (and cancel), open/switch, delete, duplicate, import (good and bad), confirm on close.
 - 🌐 The active tab joins the toolbar. Edits, Ctrl+S, the dirty dot, and rename. Open lists, switches to, reopens and deletes patches. Save As. Export → import round trip, plus a bad-file notice. Duplicate. Reload restores tabs with unsaved edits. Closing a dirty tab asks first.
 - The keyboard e2e spec now uses a 1600×1000 viewport, since the toolbar takes 38 px from the canvas.
