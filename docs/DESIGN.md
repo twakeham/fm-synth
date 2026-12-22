@@ -344,8 +344,8 @@ CSS custom properties mirror Obsidian's dark theme variable names:
 ## 8. Persistence
 
 - **Format:** `PatchDoc` JSON, validated with `zod`. `schemaVersion` starts at 1, and an ordered `migrations[]` array upgrades old documents.
-- **Library:** IndexedDB database `fm-synth`, with stores `patches` (keyed by id) and `settings`.
-- **Autosave:** the active patch is autosaved, debounced to 1 s after changes. Tabs that haven't been saved show a dirty indicator.
+- **Library:** IndexedDB database `fm-synth`, with stores `patches` (keyed by id) and `session`.
+- **Saving is explicit** (Save / Save As in the patch toolbar, Ctrl+S). Tabs with changes since their last save show a dirty dot. Instead of autosaving into the library, the **session** (open tabs, unsaved edits, active tab) is written to IndexedDB shortly after every change and restored on the next load.
 - **Import/export:** `.fmpatch.json` files via file picker or drag-and-drop onto the window.
 - **Factory presets:** bundled under `src/persistence/presets/*.json` and read-only. Use "Save As" to copy one into your library. Planned presets: DX E.Piano, Tubular Bell, FM Bass, Brass, Metallic Pad, Kick/Perc. These double as test fixtures.
 

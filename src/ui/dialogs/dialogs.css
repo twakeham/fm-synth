@@ -1,0 +1,156 @@
+/* Modal forms (prompt / confirm) reuse the command palette's .modal-container and .prompt. */
+.modal-form {
+  width: min(440px, calc(100vw - 32px));
+  gap: 14px;
+  padding: 18px 20px 16px;
+}
+
+.modal-title {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.modal-message {
+  margin: 0;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.modal-input {
+  padding: 7px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  outline: none;
+}
+
+.modal-input:focus {
+  border-color: var(--interactive-accent);
+}
+
+.modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mod-muted,
+.mod-warning {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.mod-muted {
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+}
+
+.mod-muted:hover {
+  background: var(--interactive-hover);
+}
+
+.mod-warning {
+  background: var(--text-error);
+  color: var(--text-on-accent);
+}
+
+.mod-warning:hover {
+  filter: brightness(1.1);
+}
+
+.mod-cta:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Open patch list extras */
+.suggestion-flag {
+  padding: 0 6px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary-alt);
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+}
+
+.suggestion-note {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.suggestion-delete {
+  gap: 4px;
+  padding: 4px;
+  opacity: 0;
+}
+
+.suggestion-item:hover .suggestion-delete,
+.suggestion-item.is-selected .suggestion-delete,
+.suggestion-delete:focus-visible,
+.suggestion-delete.is-confirming {
+  opacity: 1;
+}
+
+.suggestion-delete:hover,
+.suggestion-delete.is-confirming {
+  color: var(--text-error);
+}
+
+/* Notices */
+.notice-container {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 360px;
+  padding: 9px 8px 9px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary-alt);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  box-shadow: var(--shadow-l);
+  pointer-events: all;
+  animation: notice-in 120ms ease-out;
+}
+
+.notice.is-error {
+  border-color: var(--text-error);
+}
+
+.notice-close {
+  padding: 2px;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

@@ -122,7 +122,7 @@ test.describe('tabs', () => {
     await expect(tabs).toHaveText(['Untitled patch']);
 
     await page.getByTestId('new-tab').click();
-    await runCommand(page, 'new tab');
+    await runCommand(page, 'new patch');
     await expect(tabs).toHaveText(['Untitled patch', 'Untitled patch 2', 'Untitled patch 3']);
     await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true');
 

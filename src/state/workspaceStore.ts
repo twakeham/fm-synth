@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 
 /**
- * Open editor tabs. In Phase 1 tabs are placeholders; Phase 8 attaches a
- * patch document and its own undo history to each tab.
+ * Open editor tabs. Each tab's patch document lives in its own patch store
+ * (see patchStores); `title` only seeds a new tab's patch name.
  */
 export interface WorkspaceTab {
   id: string;
@@ -13,13 +13,15 @@ export interface WorkspaceState {
   tabs: WorkspaceTab[];
   activeTabId: string | null;
   newTab: (title?: string) => string;
+  /** Adds a tab with a known id (its patch store must already exist). */
+  addTab: (tab: WorkspaceTab, activate?: boolean) => void;
   closeTab: (id: string) => void;
   activateTab: (id: string) => void;
   closeActiveTab: () => void;
 }
 
 let nextTabNumber = 1;
-const createTabId = () => `tab-${Date.now().toString(36)}-${(nextTabNumber++).toString(36)}`;
+export const createTabId = () => `tab-${Date.now().toString(36)}-${(nextTabNumber++).toString(36)}`;
 
 function nextUntitledTitle(tabs: readonly WorkspaceTab[]): string {
   const base = 'Untitled patch';
@@ -42,6 +44,11 @@ export const useWorkspaceStore = create<WorkspaceState>()((set, get) => ({
     set((s) => ({ tabs: [...s.tabs, tab], activeTabId: tab.id }));
     return tab.id;
   },
+  addTab: (tab, activate = true) =>
+    set((s) => ({
+      tabs: [...s.tabs, tab],
+      activeTabId: activate ? tab.id : s.activeTabId,
+    })),
   closeTab: (id) => {
     const { tabs, activeTabId } = get();
     const index = tabs.findIndex((t) => t.id === id);

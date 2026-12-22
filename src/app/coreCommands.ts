@@ -1,6 +1,10 @@
 import {
   Activity,
   Boxes,
+  Copy,
+  FileDown,
+  FilePlus,
+  FileUp,
   FolderOpen,
   Magnet,
   Map as MapIcon,
@@ -8,9 +12,11 @@ import {
   PanelBottom,
   PanelLeft,
   PanelRight,
+  Pencil,
   Piano,
-  Plus,
   RotateCcw,
+  Save,
+  SaveAll,
   SquareTerminal,
   Volume2,
   X,
@@ -19,9 +25,19 @@ import { audioEngine } from '@/audio/engine';
 import { commandRegistry, type Command } from '@/commands/registry';
 import { noteBus } from '@/input/noteBus';
 import { nodeRegistry } from '@/nodes/registry';
+import { requestRename, showOpenPatchDialog } from '@/state/dialogStore';
 import { useUiStore } from '@/state/uiStore';
 import { useWorkspaceStore } from '@/state/workspaceStore';
 import { getEditorApi } from '@/ui/graph/editorBridge';
+import {
+  chooseImportFile,
+  closePatchTab,
+  duplicatePatch,
+  exportPatch,
+  newPatch,
+  savePatch,
+  savePatchAs,
+} from './patchActions';
 
 export const CORE_COMMAND_IDS = {
   openCommandPalette: 'app:open-command-palette',
@@ -35,6 +51,13 @@ export const CORE_COMMAND_IDS = {
   showPatchLibrary: 'patches:show-library',
   newTab: 'workspace:new-tab',
   closeTab: 'workspace:close-tab',
+  openPatch: 'patches:open',
+  savePatch: 'patches:save',
+  savePatchAs: 'patches:save-as',
+  duplicatePatch: 'patches:duplicate',
+  renamePatch: 'patches:rename',
+  importPatch: 'patches:import',
+  exportPatch: 'patches:export',
   toggleSnapToGrid: 'editor:toggle-snap-to-grid',
   toggleMinimap: 'editor:toggle-minimap',
   toggleAudio: 'audio:toggle',
@@ -44,6 +67,7 @@ export const CORE_COMMAND_IDS = {
 export function getCoreCommands(): Command[] {
   const ui = () => useUiStore.getState();
   const workspace = () => useWorkspaceStore.getState();
+  const hasPatch = () => workspace().activeTabId !== null;
   const ids = CORE_COMMAND_IDS;
 
   return [
@@ -97,13 +121,61 @@ export function getCoreCommands(): Command[] {
       icon: FolderOpen,
       run: () => ui().showLeftSidebarView('patches'),
     },
-    { id: ids.newTab, name: 'New tab', icon: Plus, run: () => workspace().newTab() },
+    { id: ids.newTab, name: 'New patch', icon: FilePlus, run: newPatch },
     {
       id: ids.closeTab,
       name: 'Close current tab',
       icon: X,
-      isEnabled: () => workspace().activeTabId !== null,
-      run: () => workspace().closeActiveTab(),
+      isEnabled: hasPatch,
+      run: () => {
+        const { activeTabId } = workspace();
+        if (activeTabId) void closePatchTab(activeTabId);
+      },
+    },
+    {
+      id: ids.openPatch,
+      name: 'Open patch…',
+      icon: FolderOpen,
+      hotkey: { mod: true, key: 'o' },
+      run: showOpenPatchDialog,
+    },
+    {
+      id: ids.savePatch,
+      name: 'Save patch',
+      icon: Save,
+      hotkey: { mod: true, key: 's' },
+      isEnabled: hasPatch,
+      run: () => void savePatch(),
+    },
+    {
+      id: ids.savePatchAs,
+      name: 'Save patch as…',
+      icon: SaveAll,
+      hotkey: { mod: true, shift: true, key: 's' },
+      isEnabled: hasPatch,
+      run: () => void savePatchAs(),
+    },
+    {
+      id: ids.duplicatePatch,
+      name: 'Duplicate patch',
+      icon: Copy,
+      isEnabled: hasPatch,
+      run: () => duplicatePatch(),
+    },
+    {
+      id: ids.renamePatch,
+      name: 'Rename patch',
+      icon: Pencil,
+      isEnabled: hasPatch,
+      run: requestRename,
+    },
+    { id: ids.importPatch, name: 'Import patch file…', icon: FileUp, run: chooseImportFile },
+    {
+      id: ids.exportPatch,
+      name: 'Export patch file',
+      icon: FileDown,
+      isEnabled: hasPatch,
+      run: () => exportPatch(),
     },
     {
       id: ids.toggleSnapToGrid,

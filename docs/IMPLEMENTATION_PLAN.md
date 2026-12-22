@@ -332,6 +332,28 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 Each factory preset renders non-silent, finite audio for a test note. This is a preset regression test.
 - 🌐 Create a patch, reload, and check it persists. Export, then import, gives an identical graph. Open a preset in a new tab and switch tabs, and the engine follows. An invalid import shows an error.
 
+### 8a — Patch toolbar, library, import/export and session restore ✅ (brought forward)
+
+- **Toolbar** above the canvas, sharing the active tab's background so the tab and the toolbar read as one surface. The tab bar's line is an inset shadow that the active tab covers.
+  - Buttons: New, Open, Save, Save As, Duplicate, Import, Export.
+  - The patch name on the right is clickable to rename, with a status of Saved, Unsaved changes or Not saved.
+  - Tabs show their patch's name, and a dot when it has unsaved changes.
+- **Commands and hotkeys:** New patch, Open patch… (Ctrl+O), Save patch (Ctrl+S), Save patch as… (Ctrl+Shift+S), Duplicate, Rename, Import patch file…, Export patch file. Closing a tab with unsaved changes asks first.
+- **Format:** `src/persistence/schema.ts` holds the `zod` schema, `parsePatch` with readable `PatchFormatError`s, and step-by-step `MIGRATIONS` (none needed yet; the v0→v1 path is covered by a test fixture). `.fmpatch.json` export and file names live here too.
+- **Library:** `PatchLibrary` stores patches in IndexedDB (`fm-synth` database: `patches` and `session` stores).
+  - Save writes the current name, and saving again updates the same record. Save As writes a copy with a new id, and the tab switches to it.
+  - Open is a searchable dialog. It switches to a tab that already shows the patch, flags open patches, and deletes with a two-click confirm; a deleted patch's open tab becomes "Not saved".
+  - Import opens a copy with a fresh id in a new tab, so saving it never overwrites the original.
+- **Dirty tracking:** each patch store keeps a `baseline` snapshot (name, settings and graph) and an `inLibrary` flag. `markSaved` keeps edits made while a save was in flight.
+- **Session restore** (instead of autosaving to the library):
+  - Open tabs, their documents (including unsaved edits), save state and the active tab are written to IndexedDB 500 ms after any change, and when the page is hidden.
+  - They're restored before the first render. Damaged tabs are skipped.
+- Notices (top-right toasts) and modal prompt/confirm dialogs.
+- Still to do in Phase 8: drag-and-drop import, factory presets, and the patch browser in the left sidebar.
+- 🧪 Schema round trip, readable errors, damaged-field paths, newer-format refusal, migrations, file names. Library CRUD and ordering (`fake-indexeddb`). Session capture/restore and damaged tabs. Store dirty/baseline behaviour. Patch store registry (open by doc, find by patch id, change listeners). Actions: save, Save As (and cancel), open/switch, delete, duplicate, import (good and bad), confirm on close.
+- 🌐 The active tab joins the toolbar. Edits, Ctrl+S, the dirty dot, and rename. Open lists, switches to, reopens and deletes patches. Save As. Export → import round trip, plus a bad-file notice. Duplicate. Reload restores tabs with unsaved edits. Closing a dirty tab asks first.
+- The keyboard e2e spec now uses a 1600×1000 viewport, since the toolbar takes 38 px from the canvas.
+
 ## Phase 9 — Editor power features
 
 - Undo/redo with `zundo` per tab (coalesce drags and knob gestures; exclude UI-only state).

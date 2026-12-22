@@ -30,6 +30,10 @@ export interface PatchState {
   /** View state; not part of the saved document. */
   selection: Selection;
   viewport: Viewport | null;
+  /** `patchSnapshot` of the document as last saved, opened or created; dirty when it differs. */
+  baseline: string;
+  /** Whether the document has a copy in the patch library (Save updates it in place). */
+  inLibrary: boolean;
 
   addNode: (type: string, position: XY) => AddNodeResult;
   removeElements: (ids: { nodes?: Iterable<string>; edges?: Iterable<string> }) => void;
@@ -44,11 +48,32 @@ export interface PatchState {
   setSelection: (selection: Selection) => void;
   setViewport: (viewport: Viewport) => void;
   rename: (name: string) => void;
+  /** Records `doc` (a copy just written to the library) as the clean, saved state. */
+  markSaved: (doc: PatchDoc) => void;
+  /** Marks the document as no longer in the library (e.g. its record was deleted). */
+  setInLibrary: (inLibrary: boolean) => void;
 }
 
 export type PatchStore = StoreApi<PatchState>;
 
 export const EMPTY_SELECTION: Selection = { nodes: [], edges: [] };
+
+/**
+ * What counts as the document's content for dirty tracking: everything saved
+ * except ids and timestamps.
+ */
+export function patchSnapshot(doc: PatchDoc): string {
+  return JSON.stringify({ name: doc.name, settings: doc.settings, graph: doc.graph });
+}
+
+/** True when the document has changes that aren't in the library (or a never-saved edit). */
+export const selectDirty = (state: PatchState) => patchSnapshot(state.doc) !== state.baseline;
+
+export interface PatchStoreOptions {
+  inLibrary?: boolean;
+  /** Snapshot to compare against; defaults to the initial document (clean). */
+  baseline?: string;
+}
 
 /** A new patch starts with just an Output node, placed to stay visible on small canvases. */
 export function createDefaultPatch(registry: NodeRegistry = nodeRegistry, name?: string): PatchDoc {
@@ -65,6 +90,7 @@ export function canAddNodeType(graph: Graph, type: string, registry = nodeRegist
 export function createPatchStore(
   initialDoc?: PatchDoc,
   registry: NodeRegistry = nodeRegistry,
+  options: PatchStoreOptions = {},
 ): PatchStore {
   return createStore<PatchState>()((set, get) => {
     const updateGraph = (update: (graph: Graph) => Graph) => {
@@ -85,10 +111,13 @@ export function createPatchStore(
       }
     };
 
+    const doc = initialDoc ?? createDefaultPatch(registry);
     return {
-      doc: initialDoc ?? createDefaultPatch(registry),
+      doc,
       selection: EMPTY_SELECTION,
       viewport: null,
+      baseline: options.baseline ?? patchSnapshot(doc),
+      inLibrary: options.inLibrary ?? false,
 
       addNode: (type, position) => {
         if (!registry.get(type)) return { ok: false, reason: 'unknown-type' };
@@ -156,6 +185,20 @@ export function createPatchStore(
         const { doc } = get();
         if (name !== doc.name) set({ doc: { ...doc, name } });
       },
+
+      markSaved: (saved) => {
+        // Edits made while the save was in flight stay (and stay dirty); only the
+        // identity and timestamps come from the saved copy. Keeping the graph
+        // object also means the audio engine sees no change.
+        const { doc } = get();
+        set({
+          doc: { ...doc, id: saved.id, meta: saved.meta },
+          baseline: patchSnapshot(saved),
+          inLibrary: true,
+        });
+      },
+
+      setInLibrary: (inLibrary) => set({ inLibrary }),
     };
   });
 }

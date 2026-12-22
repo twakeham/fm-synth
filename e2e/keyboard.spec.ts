@@ -11,7 +11,8 @@ import {
 import { addNode, dragWire, getGraph, handle, nodeEl, nodeId, openEditor } from './helpers/graph';
 import { runCommand } from './helpers/shell';
 
-test.use({ viewport: { width: 1600, height: 900 } });
+// Tall enough for a keyboard patch with an envelope above the open piano panel.
+test.use({ viewport: { width: 1600, height: 1000 } });
 
 async function wire(page: Page, from: string, fromPort: string, to: string, toPort: string) {
   await dragWire(page, handle(page, from, fromPort, 'source'), handle(page, to, toPort, 'target'));

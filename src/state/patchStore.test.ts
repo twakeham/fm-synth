@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { findEdge, findNode } from '@/model/graph';
-import { createPatchStore, type PatchStore } from './patchStore';
+import { createPatchStore, selectDirty, type PatchStore } from './patchStore';
 
 let store: PatchStore;
 const state = () => store.getState();
@@ -134,5 +134,44 @@ describe('patchStore', () => {
     state().rename('Bell');
     expect(findNode(graph(), note)?.data).toEqual({ text: 'hello' });
     expect(state().doc.name).toBe('Bell');
+  });
+
+  describe('save state', () => {
+    it('starts clean and becomes dirty on edits, including renames', () => {
+      expect(selectDirty(state())).toBe(false);
+      expect(state().inLibrary).toBe(false);
+      state().rename('Bell');
+      expect(selectDirty(state())).toBe(true);
+    });
+
+    it('is clean again once saved, and dirty after the next edit', () => {
+      add('operator');
+      state().markSaved({ ...state().doc, meta: { ...state().doc.meta, modified: 'saved' } });
+      expect(selectDirty(state())).toBe(false);
+      expect(state().inLibrary).toBe(true);
+      expect(state().doc.meta.modified).toBe('saved');
+      add('gain');
+      expect(selectDirty(state())).toBe(true);
+    });
+
+    it('keeps edits made while a save was in flight, as unsaved', () => {
+      const saving = state().doc;
+      const graphBefore = graph();
+      state().rename('Renamed meanwhile');
+      state().markSaved({ ...saving, id: 'patch-saved' });
+      expect(state().doc.name).toBe('Renamed meanwhile');
+      expect(state().doc.id).toBe('patch-saved');
+      expect(graph()).toBe(graphBefore);
+      expect(selectDirty(state())).toBe(true);
+    });
+
+    it('takes an explicit baseline (restored sessions)', () => {
+      const restored = createPatchStore(state().doc, undefined, {
+        baseline: 'something else',
+        inLibrary: true,
+      });
+      expect(selectDirty(restored.getState())).toBe(true);
+      expect(restored.getState().inLibrary).toBe(true);
+    });
   });
 });
