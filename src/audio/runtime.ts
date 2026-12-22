@@ -28,6 +28,12 @@ interface Link {
   gain: GainNode;
   /** Voice → global edges: passes this voice's signal only while the voice is active. */
   gate?: { node: GainNode; activity: ConstantSourceNode };
+  /**
+   * Edges into feedback inputs: the Web Audio spec mutes cycles that contain
+   * no DelayNode (Firefox does; Chromium happens not to), so these edges
+   * carry one (0 s; one render quantum when inside a cycle).
+   */
+  loop?: DelayNode;
 }
 
 interface LiveEdge {
@@ -56,6 +62,8 @@ export const DEFAULT_FADE_TIME = 0.005;
 export const NOTE_LOOKAHEAD = 0.075;
 /** Extra wall-clock margin before tearing down faded-out audio nodes (fade lands at 2× fadeTime). */
 const TEARDOWN_MARGIN_MS = 30;
+/** Max delay of the loop-breaking DelayNode on feedback edges (only ever 0 or one quantum). */
+const LOOP_DELAY_MAX = 0.01;
 
 /**
  * Owns the live Web Audio nodes for one graph and hot-patches them: each
@@ -309,6 +317,9 @@ export class AudioGraphRuntime {
     if (!pairs.length || pairs.some((p) => !p.from || !p.to)) return false;
 
     const now = this.ctx.currentTime;
+    const closesLoops = this.registry
+      .getPorts(target.node.type)
+      ?.inputs.some((p) => p.id === edge.target.port && p.feedback);
     const links = pairs.map(({ from, to, activity }): Link => {
       const gain = new GainNode(this.ctx, { gain: this.fadeTime > 0 ? 0 : edge.amount });
       if (this.fadeTime > 0) {
@@ -323,9 +334,13 @@ export class AudioGraphRuntime {
       } else {
         from!.connect(gain);
       }
+      const loop = closesLoops
+        ? new DelayNode(this.ctx, { delayTime: 0, maxDelayTime: LOOP_DELAY_MAX })
+        : undefined;
       // `connect` is overloaded for AudioNode and AudioParam targets.
-      gain.connect(to as AudioNode);
-      return { source: from!, gain, ...(gate ? { gate } : {}) };
+      if (loop) gain.connect(loop).connect(to as AudioNode);
+      else gain.connect(to as AudioNode);
+      return { source: from!, gain, ...(gate ? { gate } : {}), ...(loop ? { loop } : {}) };
     });
     this.edges.set(edge.id, { edge, links });
     return true;
@@ -339,7 +354,8 @@ export class AudioGraphRuntime {
       for (const link of live.links) fadeOutParam(link.gain.gain, this.ctx, this.fadeTime);
     }
     this.afterFade(() => {
-      for (const { source, gain, gate } of live.links) {
+      for (const { source, gain, gate, loop } of live.links) {
+        loop?.disconnect();
         source.disconnect(gate?.node ?? gain);
         if (gate) {
           gate.activity.disconnect(gate.node.gain);

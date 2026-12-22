@@ -59,17 +59,49 @@ export const mergeGraphs = (...graphs: Graph[]): Graph => ({
   edges: graphs.flatMap((g) => g.edges),
 });
 
+/**
+ * A short burst (~30 ms, `hz` sine, peak 1) at the very start of the render,
+ * without notes: an LFO square wave gates an envelope on a VCA. Its output
+ * is `blip.out`. Renders skip SETTLE_SECONDS, so the burst itself is mostly
+ * skipped: use it to measure what effects do afterwards.
+ */
+export function blipSource(hz = 1000): Graph {
+  return {
+    nodes: [
+      testNode('lfo', 'blipGate', { shape: 'square', bipolar: false, rate: 0.1 }),
+      testNode('envelope', 'blipEnv', { attack: 0.001, decay: 0.03, sustain: 0, release: 0.01 }),
+      testNode('operator', 'blipOsc', { mode: 'fixed', frequency: hz }),
+      testNode('gain', 'blip', { gain: 0 }),
+    ],
+    edges: [
+      wire('blipGate.out', 'blipEnv.gate'),
+      wire('blipEnv.out', 'blip.gain', 1),
+      wire('blipOsc.out', 'blip.in'),
+    ],
+  };
+}
+
 /** Renders a graph offline through the real runtime; returns samples after the settle time. */
 export async function renderGraph(graph: Graph, seconds = 0.5): Promise<Float32Array> {
+  return (await renderGraphChannels(graph, seconds, 1))[0]!;
+}
+
+/** Like `renderGraph`, but into `channels` output channels (2 = [left, right]). */
+export async function renderGraphChannels(
+  graph: Graph,
+  seconds = 0.5,
+  channels = 2,
+): Promise<Float32Array[]> {
   const ctx = new OfflineAudioContext({
-    numberOfChannels: 1,
+    numberOfChannels: channels,
     length: Math.round(seconds * TEST_SAMPLE_RATE),
     sampleRate: TEST_SAMPLE_RATE,
   });
   await loadWorklets(ctx);
   new AudioGraphRuntime(ctx, ctx.destination).update(graph);
-  const samples = (await ctx.startRendering()).getChannelData(0);
-  return samples.subarray(Math.round(SETTLE_SECONDS * TEST_SAMPLE_RATE));
+  const buffer = await ctx.startRendering();
+  const skip = Math.round(SETTLE_SECONDS * TEST_SAMPLE_RATE);
+  return Array.from({ length: channels }, (_, c) => buffer.getChannelData(c).subarray(skip));
 }
 
 export const noteOn = (note: number, velocity = 1): NoteEvent => ({

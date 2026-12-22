@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 2,
+  "id": "example-fm-ep-effects",
+  "name": "FM E-Piano with Effects",
+  "settings": { "voices": 8 },
+  "meta": {
+    "created": "2026-12-22T21:00:00.000Z",
+    "modified": "2026-12-22T21:00:00.000Z",
+    "tags": ["example", "fm", "piano", "effects"]
+  },
+  "graph": {
+    "nodes": [
+      { "id": "keys", "type": "keyboard", "position": { "x": 0, "y": 380 }, "params": {} },
+      {
+        "id": "voices",
+        "type": "voices",
+        "position": { "x": 260, "y": 340 },
+        "params": { "voices": 8, "transpose": 0 }
+      },
+      {
+        "id": "mod",
+        "type": "operator",
+        "label": "Modulator (x1)",
+        "position": { "x": 580, "y": 0 },
+        "params": { "waveform": "sine", "mode": "ratio", "ratio": 1, "level": 0, "feedback": 0.2 }
+      },
+      {
+        "id": "carrier",
+        "type": "operator",
+        "label": "Carrier (x1)",
+        "position": { "x": 900, "y": 0 },
+        "params": { "waveform": "sine", "mode": "ratio", "ratio": 1, "level": 0.6 }
+      },
+      {
+        "id": "brightness",
+        "type": "envelope",
+        "label": "Brightness env",
+        "position": { "x": 580, "y": 420 },
+        "params": {
+          "attack": 0.002,
+          "decay": 1.2,
+          "sustain": 0.15,
+          "release": 0.4,
+          "velocitySens": 0.8,
+          "curve": "exponential"
+        }
+      },
+      {
+        "id": "amp",
+        "type": "envelope",
+        "label": "Amp env",
+        "position": { "x": 900, "y": 420 },
+        "params": {
+          "attack": 0.002,
+          "decay": 3,
+          "sustain": 0,
+          "release": 0.4,
+          "velocitySens": 0.5,
+          "curve": "exponential"
+        }
+      },
+      {
+        "id": "vca",
+        "type": "gain",
+        "label": "VCA",
+        "position": { "x": 1220, "y": 40 },
+        "params": { "gain": 0 }
+      },
+      {
+        "id": "drive",
+        "type": "distortion",
+        "label": "Warmth",
+        "position": { "x": 1480, "y": 40 },
+        "params": { "curve": "soft", "drive": 2, "mix": 0.4 }
+      },
+      {
+        "id": "echo",
+        "type": "delay",
+        "label": "Ping-pong echo",
+        "position": { "x": 1740, "y": 40 },
+        "params": {
+          "stereo": "pingpong",
+          "time": 0.36,
+          "feedback": 0.35,
+          "tone": 4000,
+          "mix": 0.25
+        }
+      },
+      {
+        "id": "room",
+        "type": "reverb",
+        "label": "Room",
+        "position": { "x": 2000, "y": 40 },
+        "params": { "size": 0.6, "decay": 2.5, "damping": 0.5, "mix": 0.25 }
+      },
+      {
+        "id": "out",
+        "type": "output",
+        "position": { "x": 2260, "y": 80 },
+        "params": { "volume": 0.8 }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e-notes",
+        "source": { "node": "keys", "port": "notes" },
+        "target": { "node": "voices", "port": "notes" }
+      },
+      {
+        "id": "e-pitch-mod",
+        "source": { "node": "voices", "port": "pitch" },
+        "target": { "node": "mod", "port": "pitch" }
+      },
+      {
+        "id": "e-pitch-car",
+        "source": { "node": "voices", "port": "pitch" },
+        "target": { "node": "carrier", "port": "pitch" }
+      },
+      {
+        "id": "e-fm",
+        "source": { "node": "mod", "port": "out" },
+        "target": { "node": "carrier", "port": "fm" },
+        "amount": 2.2
+      },
+      {
+        "id": "e-bright-level",
+        "source": { "node": "brightness", "port": "out" },
+        "target": { "node": "mod", "port": "level" },
+        "amount": 1
+      },
+      {
+        "id": "e-gate-bright",
+        "source": { "node": "voices", "port": "gate" },
+        "target": { "node": "brightness", "port": "gate" }
+      },
+      {
+        "id": "e-gate-amp",
+        "source": { "node": "voices", "port": "gate" },
+        "target": { "node": "amp", "port": "gate" }
+      },
+      {
+        "id": "e-vel-bright",
+        "source": { "node": "voices", "port": "velocity" },
+        "target": { "node": "brightness", "port": "velocity" }
+      },
+      {
+        "id": "e-vel-amp",
+        "source": { "node": "voices", "port": "velocity" },
+        "target": { "node": "amp", "port": "velocity" }
+      },
+      {
+        "id": "e-car-vca",
+        "source": { "node": "carrier", "port": "out" },
+        "target": { "node": "vca", "port": "in" }
+      },
+      {
+        "id": "e-amp-vca",
+        "source": { "node": "amp", "port": "out" },
+        "target": { "node": "vca", "port": "gain" },
+        "amount": 1
+      },
+      {
+        "id": "e-vca-drive",
+        "source": { "node": "vca", "port": "out" },
+        "target": { "node": "drive", "port": "in" }
+      },
+      {
+        "id": "e-drive-echo",
+        "source": { "node": "drive", "port": "out" },
+        "target": { "node": "echo", "port": "in" }
+      },
+      {
+        "id": "e-echo-room",
+        "source": { "node": "echo", "port": "out" },
+        "target": { "node": "room", "port": "in" }
+      },
+      {
+        "id": "e-room-out",
+        "source": { "node": "room", "port": "out" },
+        "target": { "node": "out", "port": "in" }
+      }
+    ]
+  }
+}

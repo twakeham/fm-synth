@@ -363,7 +363,7 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - Help: Cutoff socket in Hz, Q per type, a subtractive tip; Noise level and normalisation.
 - 🧪 `Svf`: LP/HP −3 dB at cutoff and −24 dB two octaves out, BP unity peak, notch null, resonance gain = Q, stability under wild modulation. `generateNoise`: 0 / −6 / −12 dB over two octaves for white / pink / brown; peak 1 and no DC.
 - 🔊 Filter passes/attenuates through the runtime, type switching, Constant → Cutoff socket opens it by the right Hz. Noise level and finiteness; brown has far less energy above 4 kHz than white.
-- 🌐 Filter cutoff knob to minimum drops a 440 Hz tone by over 40 dB; Noise is audible.
+- 🌐 Filter cutoff knob to minimum drops a loud 440 Hz tone below −45 dB; Noise is audible.
 
 ### 5d — Math ✅
 
@@ -389,6 +389,21 @@ Phase 5 is complete: every source, modulator and utility node now makes sound. E
 - Performance pass: profile 8 voices with a 6-op patch and effects. Set budgets.
 - 🔊 Delay echo at the expected offset. Reverb tail length grows with decay. Distortion adds harmonics as drive increases.
 - 🌐 Add a delay after the voice section. Release the note and check the echo level is still above the threshold after the release. Toggling wet to 0 removes it.
+
+### 7a — Delay, Reverb and Distortion ✅
+
+- Decisions: effects are **stereo** (Ping-pong delay, decorrelated stereo reverb; the rest of the graph stays mono and sums stereo back to mono where needed), Delay gets a **Tone** control, and effect settings are **modulatable** (DESIGN §5.2).
+- **Delay:** Mode (Mono / Ping-pong), Time, Feedback, Tone (low-pass on every repeat) and Mix. A soft limiter in the loop keeps modulated feedback above 1 bounded.
+- **Reverb:** generated stereo impulse (Size, Decay as RT60, Damping), unit energy, regenerated on knob changes (debounced) with a 50 ms crossfade. Mix is modulatable.
+- **Distortion:** soft / hard / fold curves, Drive 1–100 as a modulatable pre-gain into fixed curves, 4× oversampling, Mix.
+- Shared helpers `controlSource` and `createWetDry` (`src/audio/controls.ts`).
+- Runtime: edges into feedback inputs carry a 0 s `DelayNode`, so patch-level loops through Delay In or Operator Feedback aren't muted in browsers that follow the spec.
+- New example: `examples/fm-ep-effects.fmpatch.json` (2-op e-piano → Warmth → Ping-pong echo → Room).
+- Help for all three; the HelpPanel "No sound yet" test now uses a temporary silent node type, since every shipped node makes sound.
+- 🧪 Impulse: 60 dB over Decay, unit energy, pre-delay grows with Size, Damping loses highs, decorrelated channels. Curves: soft/hard/fold shapes and curve scaling.
+- 🔊 Delay: echoes at Time with Feedback ratio, silent between, Mix 0 and the Mix socket, ping-pong alternation, Tone darkening per repeat, bounded with Feedback > 1, a patch-level loop through its input. Reverb: tail grows with Decay, decorrelated stereo, dry at Mix 0. Distortion: harmonics grow with Drive, clean hard clip at Drive 1 and at Mix 0, Drive socket in drive units. The new example plays and dies away.
+- 🌐 Delay echoes continue after the note's voice is free, Mix 0 silences them. Reverb rings on after release. Hard-clip Drive from 1 to 100 raises the 3rd harmonic.
+- Still to do in Phase 7: pooled-node optimisations and the performance pass.
 
 ## Phase 8 — Persistence & patch library
 

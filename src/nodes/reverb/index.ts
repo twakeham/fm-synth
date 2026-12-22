@@ -1,12 +1,13 @@
 import { Sparkles } from 'lucide-react';
 import { num, port } from '../spec';
 import type { NodeDefinition } from '../types';
+import { createReverbAudio } from './audio';
 import { reverbHelp } from './help';
 
 export const reverbNode: NodeDefinition = {
   type: 'reverb',
   label: 'Reverb',
-  description: 'Convolution reverb with a generated impulse response.',
+  description: 'Stereo convolution reverb with a generated impulse response.',
   category: 'effect',
   icon: Sparkles,
   keywords: ['room', 'hall', 'space', 'ambience', 'convolution'],
@@ -20,5 +21,6 @@ export const reverbNode: NodeDefinition = {
     num('damping', 'Damping', 0, 1, 0.5, { modulatable: false }),
     num('mix', 'Mix', 0, 1, 0.3),
   ],
+  createAudio: createReverbAudio,
   help: reverbHelp,
 };

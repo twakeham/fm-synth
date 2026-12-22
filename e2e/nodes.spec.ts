@@ -161,12 +161,12 @@ test('a Filter darkens an operator, and Noise is audible', async ({ page }) => {
   await wire(page, op, 'out', filter, 'in');
   await wire(page, filter, 'out', output, 'in');
   await expectPeakNear(page, 440);
-  const open = await spectrumDbAt(page, 440);
+  await expect.poll(() => spectrumDbAt(page, 440)).toBeGreaterThan(-20);
 
-  // Cutoff right down (20 Hz low-pass): 440 Hz drops by over 40 dB.
+  // Cutoff right down (20 Hz low-pass): 440 Hz drops by about 54 dB.
   await nodeEl(page, filter).getByRole('slider', { name: 'Filter Cutoff' }).focus();
   await page.keyboard.press('Home');
-  await expect.poll(() => spectrumDbAt(page, 440)).toBeLessThan(open - 40);
+  await expect.poll(() => spectrumDbAt(page, 440)).toBeLessThan(-45);
 
   await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } });
   const noise = await addNode(page, 'noise');
