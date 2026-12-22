@@ -2,6 +2,7 @@ import { defaultParamValues } from '@/model/params';
 import { canConnectToPort } from '@/model/ports';
 import type { Graph, GraphNode, ParamValue, PortRef } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
+import type { NodeDefinition } from '@/nodes/types';
 import { DEFAULT_VOICE_COUNT } from './voices';
 
 /*
@@ -92,7 +93,8 @@ export function resolveVoiceNodes(
   const voice = new Set<string>();
   for (const node of nodes) {
     const definition = registry.get(node.type);
-    const pinned = node.domain && node.domain !== 'auto' ? node.domain : null;
+    const pinned =
+      node.domain && node.domain !== 'auto' ? node.domain : paramDomain(node, definition);
     const source = Boolean(definition?.voiceSource);
     isGlobal.set(
       node.id,
@@ -116,6 +118,15 @@ export function resolveVoiceNodes(
     }
   }
   return voice;
+}
+
+/** The domain chosen by a node's `domainParam` (e.g. LFO Shared/Per voice), if any. */
+function paramDomain(
+  node: GraphNode,
+  definition: NodeDefinition | undefined,
+): 'voice' | 'global' | null {
+  const value = definition?.domainParam ? node.params[definition.domainParam] : undefined;
+  return value === 'voice' || value === 'global' ? value : null;
 }
 
 /** The voice source's Voices param (the Keyboard is a singleton), else the default. */

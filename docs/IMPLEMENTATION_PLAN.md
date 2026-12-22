@@ -344,6 +344,16 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 - 🔊 Operator through the runtime: Bessel sidebands from the wire index, the same timbre at 110 Hz and 880 Hz, connected pitch replaces the reference, Feedback knob adds harmonics. The existing runtime and Scope DSP tests now load worklets.
 - 🌐 Wire modulator → carrier FM, check sidebands, raise the index on the pill and check upper sidebands grow with only a `setEdgeAmount` op.
 
+### 5b — LFO ✅
+
+- `fm-lfo` AudioWorklet around a pure `LfoCore`: sine, triangle, saw and square (shared with the operator, all starting at 0 and rising) and sample & hold. Bipolar (±depth) or unipolar (0…depth). Rate and Depth are modulatable a-rate params.
+- **Sync** (gate): a rising edge restarts the cycle and draws a new S&H value.
+- **Mode: Shared / Per voice** through the new `NodeDefinition.domainParam`, which the compiler treats as a domain pin while the node's domain is `auto`. Switching it rebuilds the LFO and everything downstream in the new domain.
+- Help covers sync behaviour in each mode and the new Mode param. The HelpPanel "no sound yet" test now uses Delay.
+- 🧪 `LfoCore`: rate, phase alignment, rising-edge-only sync, S&H per cycle and on sync, rate ≤ 0 stands still. Compiler: domain param, explicit pin wins, per-voice LFO makes its targets per voice.
+- 🔊 Rate and depth, unipolar range, Sync from a note's gate restarts the cycle, per-voice LFOs are silent until notes play and sum per voice.
+- 🌐 LFO tremolo on an operator gives sidebands at 440 ± rate; Mode → Per voice (no notes) goes silent; back to Shared is audible again.
+
 ## Phase 6 — Inspector, controls & visualisers
 
 - Right sidebar inspector: grouped params for the selected node, with a numeric entry, unit display, modulation list (incoming edges with amount knobs), and a domain selector.

@@ -78,6 +78,11 @@ export interface NodeDefinition {
   defaultData?: () => Record<string, unknown>;
   /** URLs of AudioWorklet modules `createAudio` needs (loaded once per audio context). */
   worklets?: readonly string[];
+  /**
+   * Id of a choice param (values `voice`/`global`) that pins the node's
+   * domain while its own `domain` is `auto`, e.g. the LFO's Shared/Per voice.
+   */
+  domainParam?: string;
   createAudio?: AudioFactory;
   /**
    * Id of the `notes` input this node takes note events from. When it's

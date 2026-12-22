@@ -140,4 +140,25 @@ describe('compileGraph: voice domains', () => {
     };
     expect(domains(g)).toEqual({ kb: 'voice', shared: 'global', pinned: 'voice' });
   });
+
+  it("takes a node's domain from its domain param (LFO Shared/Per voice) unless pinned", () => {
+    const g: Graph = {
+      nodes: [
+        n('voices', 'kb'),
+        n('lfo', 'shared'),
+        n('lfo', 'perVoice', { params: { domain: 'voice' } }),
+        n('lfo', 'pinned', { params: { domain: 'voice' }, domain: 'global' }),
+        n('operator', 'op'),
+      ],
+      edges: [e('kb.gate', 'shared.sync'), e('perVoice.out', 'op.level')],
+    };
+    // Per voice also makes everything the LFO feeds per voice.
+    expect(domains(g)).toEqual({
+      kb: 'voice',
+      shared: 'global',
+      perVoice: 'voice',
+      pinned: 'global',
+      op: 'voice',
+    });
+  });
 });

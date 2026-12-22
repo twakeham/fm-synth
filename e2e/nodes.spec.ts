@@ -132,3 +132,24 @@ test("an FM wire's index pill sets the sideband energy", async ({ page }) => {
     'setEdgeAmount',
   ]);
 });
+
+test('an LFO modulates an operator, shared or per voice', async ({ page }) => {
+  const op = await addNode(page, 'operator');
+  const lfo = await addNode(page, 'lfo');
+  await wire(page, op, 'out', await nodeId(page, 'output'), 'in');
+  await wire(page, lfo, 'out', op, 'level');
+  await expect.poll(() => getGraph(page).then((g) => g.edges.length)).toBe(2);
+
+  // Tremolo at the top rate (50 Hz) puts sidebands at 440 ± 50 Hz.
+  await nodeEl(page, lfo).getByRole('slider', { name: 'LFO Rate' }).focus();
+  await page.keyboard.press('End');
+  await expect.poll(() => spectrumDbAt(page, 490)).toBeGreaterThan(-40);
+  await expect.poll(() => spectrumDbAt(page, 390)).toBeGreaterThan(-40);
+
+  // Per voice: the LFO and the operator it feeds now run per voice, silent until a note plays.
+  const mode = nodeEl(page, lfo).getByRole('combobox', { name: 'LFO Mode' });
+  await mode.selectOption('voice');
+  await expectSilent(page);
+  await mode.selectOption('global');
+  await expectAudible(page);
+});

@@ -1,7 +1,9 @@
 import { WavesHorizontal } from 'lucide-react';
 import { choice, num, port, toggle } from '../spec';
 import type { NodeDefinition } from '../types';
+import { createLfoAudio } from './audio';
 import { lfoHelp } from './help';
+import workletUrl from './lfo.worklet.ts?worker&url';
 
 export const lfoNode: NodeDefinition = {
   type: 'lfo',
@@ -29,6 +31,18 @@ export const lfoNode: NodeDefinition = {
     num('rate', 'Rate', 0.01, 50, 2, { unit: 'Hz', curve: 'exponential' }),
     num('depth', 'Depth', 0, 1, 1),
     toggle('bipolar', 'Bipolar', true),
+    choice(
+      'domain',
+      'Mode',
+      [
+        ['global', 'Shared'],
+        ['voice', 'Per voice'],
+      ],
+      'global',
+    ),
   ],
+  domainParam: 'domain',
+  createAudio: createLfoAudio,
+  worklets: [workletUrl],
   help: lfoHelp,
 };

@@ -17,6 +17,7 @@ function setup() {
   const voices = add('voices');
   const op = add('operator');
   const lfo = add('lfo');
+  const delay = add('delay');
   state().connect({ source: { node: voices, port: 'pitch' }, target: { node: op, port: 'pitch' } });
   state().connect({ source: { node: op, port: 'out' }, target: { node: output, port: 'in' } });
   state().connect({ source: { node: lfo, port: 'out' }, target: { node: op, port: 'frequency' } });
@@ -31,7 +32,7 @@ function setup() {
   );
   const select = (nodes: string[], edges: string[] = []) =>
     act(() => state().setSelection({ nodes, edges }));
-  return { select, ids: { voices, op, lfo, output }, lfoEdge };
+  return { select, ids: { voices, op, lfo, delay, output }, lfoEdge };
 }
 
 describe('HelpPanel', () => {
@@ -64,9 +65,9 @@ describe('HelpPanel', () => {
 
   it('flags nodes whose audio isn’t built yet', () => {
     const { select, ids } = setup();
-    select([ids.lfo]);
+    select([ids.delay]);
     expect(screen.getByTestId('help-unbuilt')).toBeInTheDocument();
-    select([ids.voices]);
+    select([ids.lfo]);
     expect(screen.queryByTestId('help-unbuilt')).not.toBeInTheDocument();
   });
 
