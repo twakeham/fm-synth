@@ -28,3 +28,4 @@ pnpm dev
 | `pnpm test:e2e`               | Playwright e2e tests against the production build                                           |
 | `pnpm test:related [files]`   | Only tests related to the given files (defaults to git changes), including mapped e2e specs |
 | `pnpm test:all`               | Every test                                                                                  |
+| `pnpm bench`                  | Render-speed benchmarks in headless Chromium, checked against budgets (DESIGN §6.5)         |

@@ -3,6 +3,7 @@ import type { Graph } from '@/model/types';
 import { nodeRegistry, type NodeRegistry } from '@/nodes/registry';
 import { levelOf, peakFrequency, type Level } from './analysis';
 import type { PatchOp } from './diff';
+import { OverloadMonitor } from './overload';
 import { AudioGraphRuntime } from './runtime';
 import type { VoiceStats } from './voicePool';
 import { loadWorklets } from './worklets';
@@ -14,6 +15,8 @@ export interface EngineState {
   sampleRate: number | null;
   error: string | null;
   voices: VoiceStats;
+  /** The audio thread can't keep up: audio is falling behind real time (glitching). */
+  overloaded: boolean;
 }
 
 export const ANALYSER_FFT_SIZE = 8192;
@@ -70,6 +73,7 @@ export class AudioEngine {
   private state: EngineState;
   private stats: EngineStats = { syncs: 0, ops: 0, lastOps: [] };
   private readonly listeners = new Set<(state: EngineState) => void>();
+  private overload = new OverloadMonitor();
   private readonly registry: NodeRegistry;
   private readonly createContext: () => AudioContext;
   private readonly schedule: (callback: () => void) => void;
@@ -84,6 +88,7 @@ export class AudioEngine {
       sampleRate: null,
       error: null,
       voices: NO_VOICES,
+      overloaded: false,
     };
   }
 
@@ -191,10 +196,12 @@ export class AudioEngine {
     this.ready = null;
     this.runtime = null;
     this.analyser = null;
+    this.overload = new OverloadMonitor();
     this.setState({
       status: isSupported() ? 'off' : 'unsupported',
       sampleRate: null,
       voices: NO_VOICES,
+      overloaded: false,
     });
   }
 
@@ -217,6 +224,9 @@ export class AudioEngine {
     this.scheduler = setInterval(() => {
       this.runtime?.tickNotes();
       this.runtime?.collectIdleVoices();
+      if (this.overload.sample(ctx.currentTime, performance.now(), ctx.state === 'running')) {
+        this.setState({ overloaded: this.overload.overloaded });
+      }
     }, SCHEDULER_MS);
     this.sync();
   }

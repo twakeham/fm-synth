@@ -7,4 +7,5 @@ export const useEngineStore = create<EngineState>()(() => ({
   sampleRate: null,
   error: null,
   voices: NO_VOICES,
+  overloaded: false,
 }));

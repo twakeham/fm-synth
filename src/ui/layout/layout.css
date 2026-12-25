@@ -446,6 +446,10 @@ body.is-resizing-rows {
   color: var(--text-normal);
 }
 
+.status-bar-item.is-warning {
+  color: var(--port-pitch);
+}
+
 .status-bar-button.is-on svg {
   color: var(--text-accent);
 }

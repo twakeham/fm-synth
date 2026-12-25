@@ -20,7 +20,7 @@ export interface EnvelopeParams {
 }
 
 const MIN_TIME = 0.0005;
-const GATE_THRESHOLD = 0.5;
+export const GATE_THRESHOLD = 0.5;
 /** Output below this (−80 dB) at the end of a release counts as silent. */
 export const IDLE_LEVEL = 1e-4;
 const ATTACK_TARGET = 1.2;

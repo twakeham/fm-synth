@@ -2,6 +2,13 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config.ts';
 
+const browser = {
+  enabled: true,
+  headless: true,
+  provider: playwright(),
+  instances: [{ browser: 'chromium' as const }],
+};
+
 export default mergeConfig(
   viteConfig,
   defineConfig({
@@ -26,14 +33,19 @@ export default mergeConfig(
           test: {
             name: 'dsp',
             include: ['src/**/*.dsp.test.ts'],
-            browser: {
-              enabled: true,
-              headless: true,
-              provider: playwright(),
-              instances: [{ browser: 'chromium' }],
-            },
+            browser,
           },
         },
+        // Render-speed benchmarks: only via `pnpm bench` (scripts/bench.mjs sets FM_BENCH).
+        ...(process.env['FM_BENCH']
+          ? [
+              {
+                extends: true,
+                optimizeDeps: { include: ['lucide-react'] },
+                test: { name: 'bench', include: ['src/**/*.bench.ts'], browser },
+              },
+            ]
+          : []),
       ],
       coverage: {
         provider: 'v8',

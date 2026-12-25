@@ -9,6 +9,8 @@ test('loads the app shell with the expected title and no console errors', async 
 
 test('applies the Obsidian dark theme', async ({ page }) => {
   await page.goto('/');
+  // The shell renders after session restore; read styles once it's there.
+  await expect(page.getByTestId('ribbon')).toBeVisible();
   const colors = await page.evaluate(() => ({
     body: getComputedStyle(document.body).backgroundColor,
     ribbon: getComputedStyle(document.querySelector('[data-testid="ribbon"]')!).backgroundColor,

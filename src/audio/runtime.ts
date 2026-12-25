@@ -26,8 +26,11 @@ interface Link {
   source: AudioNode;
   /** Carries the modulation `amount`, crossfades, and makes disconnection exact. */
   gain: GainNode;
-  /** Voice → global edges: passes this voice's signal only while the voice is active. */
-  gate?: { node: GainNode; activity: ConstantSourceNode };
+  /**
+   * Voice → global edges: passes this voice's signal only while the voice is
+   * active. `connected` is false while the voice is parked (gate → gain cut).
+   */
+  gate?: { node: GainNode; activity: ConstantSourceNode; voice: number; connected: boolean };
   /**
    * Edges into feedback inputs: the Web Audio spec mutes cycles that contain
    * no DelayNode (Firefox does; Chromium happens not to), so these edges
@@ -105,6 +108,12 @@ export class AudioGraphRuntime {
             reporters++;
           }
           return reporters ? true : null;
+        },
+        setConnected: (voice, connected) => {
+          for (const { links } of this.edges.values()) {
+            for (const link of links)
+              if (link.gate?.voice === voice) this.setGateConnected(link, connected);
+          }
         },
       },
       options.onVoicesChange,
@@ -312,6 +321,7 @@ export class AudioGraphRuntime {
     const pairs = Array.from({ length: count }, (_, i) => ({
       from: source.handles[sourceVoice ? i : 0]?.outputs[edge.source.port],
       to: target.handles[targetVoice ? i : 0]?.inputs[edge.target.port],
+      voice: i,
       activity: sourceVoice && !targetVoice ? this.voices.activity(i) : undefined,
     }));
     if (!pairs.length || pairs.some((p) => !p.from || !p.to)) return false;
@@ -320,7 +330,7 @@ export class AudioGraphRuntime {
     const closesLoops = this.registry
       .getPorts(target.node.type)
       ?.inputs.some((p) => p.id === edge.target.port && p.feedback);
-    const links = pairs.map(({ from, to, activity }): Link => {
+    const links = pairs.map(({ from, to, voice, activity }): Link => {
       const gain = new GainNode(this.ctx, { gain: this.fadeTime > 0 ? 0 : edge.amount });
       if (this.fadeTime > 0) {
         gain.gain.setValueAtTime(0, now);
@@ -328,9 +338,9 @@ export class AudioGraphRuntime {
       }
       let gate: Link['gate'];
       if (activity) {
-        gate = { node: new GainNode(this.ctx, { gain: 0 }), activity };
+        gate = { node: new GainNode(this.ctx, { gain: 0 }), activity, voice, connected: false };
         activity.connect(gate.node.gain);
-        from!.connect(gate.node).connect(gain);
+        from!.connect(gate.node);
       } else {
         from!.connect(gain);
       }
@@ -340,10 +350,25 @@ export class AudioGraphRuntime {
       // `connect` is overloaded for AudioNode and AudioParam targets.
       if (loop) gain.connect(loop).connect(to as AudioNode);
       else gain.connect(to as AudioNode);
-      return { source: from!, gain, ...(gate ? { gate } : {}), ...(loop ? { loop } : {}) };
+      const link: Link = {
+        source: from!,
+        gain,
+        ...(gate ? { gate } : {}),
+        ...(loop ? { loop } : {}),
+      };
+      if (gate) this.setGateConnected(link, this.voices.isConnected(voice));
+      return link;
     });
     this.edges.set(edge.id, { edge, links });
     return true;
+  }
+
+  private setGateConnected(link: Link, connected: boolean): void {
+    const { gate } = link;
+    if (!gate || gate.connected === connected) return;
+    gate.connected = connected;
+    if (connected) gate.node.connect(link.gain);
+    else gate.node.disconnect(link.gain);
   }
 
   private removeEdge(id: string): void {

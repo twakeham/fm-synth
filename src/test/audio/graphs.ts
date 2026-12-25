@@ -114,6 +114,26 @@ export const noteOff = (note: number): NoteEvent => ({ kind: 'noteOff', note, so
 
 /** One render quantum: OfflineAudioContext can only suspend on these boundaries. */
 const QUANTUM_SECONDS = 128 / TEST_SAMPLE_RATE;
+
+/**
+ * Renders `graph` (stereo, `seconds` long) with `notes` held from the start,
+ * and returns how many times faster than realtime it rendered.
+ */
+export async function renderSpeed(graph: Graph, notes = 0, seconds = 2): Promise<number> {
+  const ctx = new OfflineAudioContext({
+    numberOfChannels: 2,
+    length: Math.round(seconds * TEST_SAMPLE_RATE),
+    sampleRate: TEST_SAMPLE_RATE,
+  });
+  await loadWorklets(ctx);
+  const runtime = new AudioGraphRuntime(ctx, ctx.destination, { fadeTime: 0 });
+  runtime.update(graph);
+  for (let n = 0; n < notes; n++) runtime.dispatchNote(noteOn(48 + n * 3));
+  runtime.tickNotes();
+  const start = performance.now();
+  await ctx.startRendering();
+  return seconds / ((performance.now() - start) / 1000);
+}
 /** How often note generators (Arpeggiator) are ticked during renders, like the engine's 25 ms. */
 const TICK_SECONDS = 20 * QUANTUM_SECONDS;
 

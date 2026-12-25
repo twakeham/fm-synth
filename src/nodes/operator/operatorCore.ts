@@ -11,6 +11,7 @@ export const WAVEFORMS = ['sine', 'triangle', 'sawtooth', 'square'] as const;
 export type Waveform = (typeof WAVEFORMS)[number];
 
 const TWO_PI = 2 * Math.PI;
+const INV_TWO_PI = 1 / TWO_PI;
 /**
  * Feedback 1 → this many radians of self-modulation: a bright, saw-like tone.
  * Above ~2.2 rad the loop breaks into period-2 chaos (harsh Nyquist noise).
@@ -37,6 +38,20 @@ export function polyBlep(t: number, dt: number): number {
 
 const wrap = (x: number) => x - Math.floor(x);
 
+const SINE_SIZE = 8192;
+/** One sine cycle plus a guard point, for linear interpolation (error < 1e-7). */
+const SINE_TABLE = Float64Array.from({ length: SINE_SIZE + 1 }, (_, i) =>
+  Math.sin((TWO_PI * i) / SINE_SIZE),
+);
+
+/** sin(2π·t) for any `t` (in cycles), by table lookup: several times faster than Math.sin. */
+export function sine(t: number): number {
+  const x = (t - Math.floor(t)) * SINE_SIZE;
+  const i = x | 0;
+  const a = SINE_TABLE[i]!;
+  return a + (x - i) * (SINE_TABLE[i + 1]! - a);
+}
+
 /**
  * One sample of `waveform` at phase `t` (0–1, where 0 is the sine's upward
  * zero crossing), band-limited for a phase increment of `dt` per sample.
@@ -56,7 +71,7 @@ export function waveSample(waveform: number, t: number, dt: number): number {
     case 3:
       return (t < 0.5 ? 1 : -1) + polyBlep(t, dt) - polyBlep(wrap(t + 0.5), dt);
     default:
-      return Math.sin(TWO_PI * t);
+      return sine(t);
   }
 }
 
@@ -65,10 +80,10 @@ export class OperatorCore {
   private previousTotal = 0;
   private y1 = 0;
   private y2 = 0;
-  private readonly sampleRate: number;
+  private readonly invSampleRate: number;
 
   constructor(sampleRate: number) {
-    this.sampleRate = sampleRate;
+    this.invSampleRate = 1 / sampleRate;
   }
 
   /**
@@ -77,16 +92,23 @@ export class OperatorCore {
    */
   step(hz: number, pm: number, feedback: number, waveform: number): number {
     const fb = feedback > 0 ? feedback * MAX_FEEDBACK_RADIANS * 0.5 * (this.y1 + this.y2) : 0;
-    const total = this.phase + (pm + fb) / TWO_PI;
-    // The actual phase step this sample (frequency plus any modulation), wrapped
-    // to ±half a cycle, for band-limiting.
-    const step = total - this.previousTotal;
-    const dt = Math.min(0.5, Math.abs(step - Math.round(step)));
+    const total = this.phase + (pm + fb) * INV_TWO_PI;
+    let y: number;
+    if (waveform === 0) {
+      y = sine(total);
+    } else {
+      // The actual phase step this sample (frequency plus any modulation),
+      // wrapped to ±half a cycle, for band-limiting.
+      const step = total - this.previousTotal;
+      const dt = Math.min(0.5, Math.abs(step - Math.round(step)));
+      y = waveSample(waveform, wrap(total), dt);
+    }
     this.previousTotal = total;
-    const y = waveSample(waveform, wrap(total), dt);
     this.y2 = this.y1;
     this.y1 = y;
-    this.phase = wrap(this.phase + hz / this.sampleRate);
+    let phase = this.phase + hz * this.invSampleRate;
+    if (phase >= 1 || phase < 0) phase -= Math.floor(phase);
+    this.phase = phase;
     return y;
   }
 }

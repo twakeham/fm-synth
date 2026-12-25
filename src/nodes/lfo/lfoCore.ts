@@ -12,12 +12,12 @@ export class LfoCore {
   private phase = 0;
   private held: number;
   private lastSync = 0;
-  private readonly sampleRate: number;
+  private readonly invSampleRate: number;
   private readonly random: () => number;
 
   /** `random` returns 0–1 (injectable so tests are deterministic). */
   constructor(sampleRate: number, random: () => number = Math.random) {
-    this.sampleRate = sampleRate;
+    this.invSampleRate = 1 / sampleRate;
     this.random = random;
     this.held = this.nextHeld();
   }
@@ -33,7 +33,7 @@ export class LfoCore {
     }
     this.lastSync = sync;
     const value = shape === SAMPLE_HOLD ? this.held : waveSample(shape, this.phase, 0);
-    this.phase += Math.max(0, rate) / this.sampleRate;
+    if (rate > 0) this.phase += rate * this.invSampleRate;
     if (this.phase >= 1) {
       this.phase -= Math.floor(this.phase);
       this.held = this.nextHeld();

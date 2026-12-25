@@ -382,7 +382,7 @@ Phase 5 is complete: every source, modulator and utility node now makes sound. E
 - 🧪 Knob interactions (RTL), inspector renders params from the definition, edge amount editing.
 - 🌐 Select a node, edit params in the inspector, and check that both the node UI and the audio follow. The scope canvas is non-empty while a note is held.
 
-## Phase 7 — Effects & global processing
+## Phase 7 — Effects & global processing ✅
 
 - Delay (time/feedback/wet), Reverb (generated IR: size/decay/damping/wet), Distortion (curves, drive, oversampling).
 - Voice → global summing verified with effects. The engine's pooled-node optimisations.
@@ -403,7 +403,19 @@ Phase 5 is complete: every source, modulator and utility node now makes sound. E
 - 🧪 Impulse: 60 dB over Decay, unit energy, pre-delay grows with Size, Damping loses highs, decorrelated channels. Curves: soft/hard/fold shapes and curve scaling.
 - 🔊 Delay: echoes at Time with Feedback ratio, silent between, Mix 0 and the Mix socket, ping-pong alternation, Tone darkening per repeat, bounded with Feedback > 1, a patch-level loop through its input. Reverb: tail grows with Decay, decorrelated stereo, dry at Mix 0. Distortion: harmonics grow with Drive, clean hard clip at Drive 1 and at Mix 0, Drive socket in drive units. The new example plays and dies away.
 - 🌐 Delay echoes continue after the note's voice is free, Mix 0 silences them. Reverb rings on after release. Hard-clip Drive from 1 to 100 raises the 3rd harmonic.
-- Still to do in Phase 7: pooled-node optimisations and the performance pass.
+
+### 7b — Performance pass ✅
+
+- **Measured first** (`pnpm bench`, DESIGN §6.5). The 6-op × 8-voice benchmark patch with effects rendered at only ~0.6× realtime with 8 notes and ~1.2× with none, because every voice ran all the time. Each AudioWorkletNode has a fixed cost of ~2.4 ms per second of audio; the operator, envelope and LFO inner loops were 3–4× slower than needed.
+- **Voice parking:** freed voices are disconnected from global nodes once their activity gate closes, and reconnected when allocated. Chromium doesn't render nodes that can't reach the destination, so idle voices cost nothing. Idle went from ~1.2× to ~21×, 1 note from ~0.9× to ~7.6×.
+- **Inner loops:** an interpolated sine table in the operator and LFO, no per-sample division, PolyBLEP step only for saw/square, and an idle fast path in the envelope. Per-sample operator cost went from 63 to 17 ns; 100 LFOs from 0.9× to 4.4×.
+- **Budgets:** `pnpm bench` prints a table and fails if a budget is missed. Budgets are ~60% of quiet-machine results, because a busy desktop moved results by 30%+. The key one: all 8 voices busy with 6 ops and effects must render faster than realtime (measured ~1.7×).
+- **Overload warning:** browsers don't expose audio-thread load, so a true CPU meter isn't possible. The engine instead detects the audio clock falling behind the wall clock and the status bar shows **Audio overloaded**. Checked by hand with a 400-operator patch (warning) and a 20-operator one (none).
+- Found by e2e: Chromium evaluates `setTargetAtTime` sample by sample, so a knob change made while voices were parked played at the old value for ~20 ms when they reconnected. `smoothParam` now lands on the exact value after 8 time constants. The e2e theme test also now waits for the shell to render.
+- Tried and dropped: an `activity` param that made free voices' worklets output zeros. Parking makes it redundant (a free voice is rendered for only ~20 ms).
+- 🧪 `OverloadMonitor` windows and hysteresis; StatusBar warning.
+- 🔊 Idle voices render ≥ 8× faster than busy ones (ratio, so machine-independent); a parked voice plays again identically; a param changed while parked applies from the voice's first sample. Existing polyphony, note-chain and example tests unchanged.
+- Remaining ideas, if 8 busy voices of 6-op patches need more headroom: fewer nodes per voice, e.g. one multi-voice worklet per node with a channel per voice, which would remove most per-worklet overhead.
 
 ## Phase 8 — Persistence & patch library
 
@@ -482,6 +494,7 @@ Phase 5 is complete: every source, modulator and utility node now makes sound. E
 
 - `pnpm test:related <changed files>` after each build cycle. This runs `vitest related` plus the e2e specs mapped from feature folders (a `e2e/map.json` from `src/<area>` to `e2e/<spec>`).
 - `pnpm test:all` at the end of each phase, after large changes, or on request.
+- `pnpm bench` after changes to worklets, the runtime or voice handling: render-speed budgets (not part of `test:all`).
 - E2E specs live in `e2e/<phase-feature>.spec.ts`. Shared helpers live in `e2e/helpers/` (`addNode`, `connect`, `playNote`, `expectPeakNear`, …).
 - Each new node type ships with: a definition test, a wiring test (mock), a DSP test (offline render), and inclusion in at least one e2e flow.
 

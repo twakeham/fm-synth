@@ -246,7 +246,7 @@ You add a new node (e.g. the Sequencer) by adding one module and registering it.
 
 ### 6.2 Hot-patching rules
 
-- **Param change:** `smoothParam` cancels and holds the current value, then calls `setTargetAtTime(value, now, 0.01)`. This smooths changes and avoids clicks.
+- **Param change:** `smoothParam` cancels and holds the current value, then calls `setTargetAtTime(value, now, 0.01)`. This smooths changes and avoids clicks. It then lands exactly on the value with `setValueAtTime` after 8 time constants. Chromium evaluates `setTargetAtTime` sample by sample, so a parked voice (not rendered while the param changed) would otherwise resume the curve from its stale old value; a DSP test guards this.
 - **Add/remove node or edge:** every edge has its own GainNode, which also carries the modulation `amount`.
   - Edges into feedback-capable inputs (Delay In, Operator Feedback) also carry a 0 s `DelayNode`: the Web Audio spec mutes cycles without one (Firefox does; Chromium doesn't), and inside a cycle it becomes one render quantum (2.7 ms at 48 kHz).
   - New edges fade in with a 5 ms linear ramp, anchored with `setValueAtTime(0, now)`.
@@ -271,6 +271,7 @@ type NoteEvent =
   - With 1 voice, every note plays on voice 0 and the Voices node does legato and last-note priority.
 - On noteOn, a voice's pitch `ConstantSourceNode.offset` is set to `440·2^((n−69)/12)`, gate is set to 1 and velocity is set. On noteOff, gate is set to 0.
 - **Activity:** a voice is active from note-on until it is freed. Its activity gate opens at note-on, and fades out over ~5 ms when the voice is freed.
+- **Parking:** about 20 ms after a voice is freed (once its gate is fully closed), its gated links into global nodes are disconnected. The browser only renders nodes that can reach the destination, so a parked voice's worklets and native nodes cost nothing. The voice reconnects as soon as it's allocated, before its note starts. All voices start parked.
 - **Freeing:** a released voice is freed once every envelope in it reports idle (output below −80 dB) and at least 50 ms have passed since release. A voice with no envelope is freed at release. The ADSR worklet reports idle via `port.postMessage`, and the engine checks every 25 ms.
 
 ### 6.4 AudioContext lifecycle
@@ -278,9 +279,29 @@ type NoteEvent =
 - The AudioContext is created lazily on the first user gesture. Until then a "Click to enable audio" banner is shown.
 - Worklet modules are declared by node definitions (`worklets`) and loaded once per context (`loadWorklets`, using `audioWorklet.addModule`) before the first build. The offline scope preview loads them into each offline context.
 - Worklet settings that must line up with note events are k-rate AudioParams, not port messages; port messages arrive asynchronously. The port is used only for dispose and status, such as envelope idle.
-- **Status bar:** shows sample rate, active voices, and an estimated CPU figure from `AudioContext` render-capacity where available. Elsewhere it uses a main-thread estimate.
+- **Status bar:** shows sample rate and active voices, and warns **Audio overloaded** when the audio thread can't keep up. Browsers don't expose audio-thread load (`renderCapacity` and `playoutStats` are unavailable), but under overload `currentTime` falls behind the wall clock. `OverloadMonitor` compares them over 1 s windows: overloaded below 95%, recovered above 99%.
 
-### 6.5 Test hooks
+### 6.5 Performance
+
+- Measured in headless Chromium with `pnpm bench` (`src/audio/performance.bench.ts`, a vitest project enabled only by `scripts/bench.mjs`). Results are in "× realtime" (seconds of audio rendered per second; 1× = a whole core), best of 3. The run fails if a budget is missed.
+- What costs CPU: each AudioWorkletNode has a fixed cost of about 2.4 ms per second of audio, whatever it does; then the DSP itself; native nodes are cheap (about 0.3 ms/s each). Nodes that can't reach the destination aren't rendered at all, which is what voice parking (§6.3) relies on.
+- Inner loops: the operator and LFO use an 8192-point interpolated sine table (error < 1e-7) instead of `Math.sin`, multiply by 1/sample rate, and compute the PolyBLEP step only for saw/square. An idle envelope with a low gate fills its block without stepping.
+- **Budgets** sit at ~60% of quiet dev-machine results, so desktop load doesn't trip them but real regressions do (a busy desktop can cost 30%+; run `pnpm bench` on an idle machine). The run starts with a warm-up render and takes the best of 5. The benchmark patch is a DX7-style 6-op voice with an envelope per operator, a per-voice Filter and Distortion, and a shared LFO, Ping-pong Delay and Reverb, at 8 voices.
+
+| Case                            | Measured             | Budget             |
+| ------------------------------- | -------------------- | ------------------ |
+| 6-op + FX, idle                 | ≈ 20×                | ≥ 8×               |
+| 6-op + FX, 1 note               | ≈ 8.4×               | ≥ 3.5×             |
+| 6-op + FX, 4 notes              | ≈ 3.4×               | ≥ 1.5×             |
+| 6-op + FX, 8 notes              | ≈ 1.7×               | ≥ 1× (realtime)    |
+| 6-op, 8 notes, no FX            | ≈ 2.6×               | ≥ 1.3×             |
+| 100 × Operator / Envelope / LFO | ≈ 3.2× / 3.9× / 4.5× | ≥ 1.5× / 2× / 2.5× |
+| 100 × Filter / Math             | ≈ 9.8× / 5.2×        | ≥ 3× / 2.5×        |
+
+- Before Phase 7b the 6-op patch with effects rendered at about 0.6× realtime with 8 notes and 1.2× with none: every voice ran all the time.
+- The DSP suite checks parking without absolute timings: idle voices must render at least 8× faster than busy ones (measured ≈ 60×), and a parked voice plays again identically.
+
+### 6.6 Test hooks
 
 In test mode (`?test` in the URL, or `import.meta.env.MODE === 'test'`), the app exposes `window.__fmTest` (`src/app/testHooks.ts`):
 
@@ -415,10 +436,10 @@ fm-synth/
 
 ## 12. Risks & Mitigations
 
-| Risk                                                  | Mitigation                                                                                                                                   |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web Audio graph cost × voices (8 voices × many nodes) | Domain resolution keeps effects global; disposing idle voices' heavy nodes is an optional optimisation; profile in Phase 7                   |
-| Clicks on hot-patch                                   | Param smoothing, crossfaded structural changes, batching                                                                                     |
-| Worklet + Vite bundling                               | Use the `?worker&url` / `new URL(..., import.meta.url)` pattern; covered by an e2e smoke test of the production build                        |
-| Audio assertions being flaky in e2e                   | Assert with tolerances via analyser (frequency bins, dB thresholds), not exact samples; precise checks live in OfflineAudioContext DSP tests |
-| Firefox/Safari gaps (Web MIDI, render capacity)       | Feature-detect; hide or disable affected UI with an explanatory tooltip                                                                      |
+| Risk                                                  | Mitigation                                                                                                                                                                              |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web Audio graph cost × voices (8 voices × many nodes) | Domain resolution keeps effects global; free voices are parked (disconnected, so not rendered); render-speed budgets via `pnpm bench`; an overload warning in the status bar (§6.4–6.5) |
+| Clicks on hot-patch                                   | Param smoothing, crossfaded structural changes, batching                                                                                                                                |
+| Worklet + Vite bundling                               | Use the `?worker&url` / `new URL(..., import.meta.url)` pattern; covered by an e2e smoke test of the production build                                                                   |
+| Audio assertions being flaky in e2e                   | Assert with tolerances via analyser (frequency bins, dB thresholds), not exact samples; precise checks live in OfflineAudioContext DSP tests                                            |
+| Firefox/Safari gaps (Web MIDI, render capacity)       | Feature-detect; hide or disable affected UI with an explanatory tooltip                                                                                                                 |

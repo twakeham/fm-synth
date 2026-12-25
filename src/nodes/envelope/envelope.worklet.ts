@@ -4,7 +4,7 @@
  * import this file from main-thread code.
  */
 import { ENVELOPE_PROCESSOR } from './constants';
-import { EnvelopeCore } from './envelopeCore';
+import { EnvelopeCore, GATE_THRESHOLD } from './envelopeCore';
 
 // AudioWorkletGlobalScope members (not part of the DOM lib).
 declare const sampleRate: number;
@@ -12,6 +12,12 @@ declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
 declare function registerProcessor(name: string, processor: new () => AudioWorkletProcessor): void;
+
+function anyAbove(samples: Float32Array | undefined, threshold: number): boolean {
+  if (!samples) return false;
+  for (let i = 0; i < samples.length; i++) if (samples[i]! > threshold) return true;
+  return false;
+}
 
 class AdsrProcessor extends AudioWorkletProcessor {
   // All settings are k-rate AudioParams rather than port messages, so changes
@@ -56,6 +62,11 @@ class AdsrProcessor extends AudioWorkletProcessor {
     const [gate, retrigger, velocity] = inputs[0] ?? [];
     const out = outputs[0]?.[0];
     if (!out) return this.alive;
+    if (this.core.isIdle && !anyAbove(gate, GATE_THRESHOLD)) {
+      // Idle with the gate low all block (free voices): nothing can change.
+      out.fill(this.core.output);
+      return this.alive;
+    }
     const value = (name: string) => parameters[name]![0]!;
     this.core.curve = value('linear') >= 0.5 ? 'linear' : 'exponential';
     this.core.velocitySens = value('velocitySens');
