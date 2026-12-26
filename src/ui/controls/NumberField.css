@@ -1,0 +1,25 @@
+.number-field {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  text-align: right;
+}
+
+.number-field:hover {
+  border-color: var(--background-modifier-border-hover);
+}
+
+.number-field:focus {
+  outline: none;
+  border-color: var(--interactive-accent);
+}
+
+.number-field.is-invalid {
+  border-color: var(--port-pitch);
+}

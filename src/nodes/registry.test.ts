@@ -50,6 +50,13 @@ describe('node registry', () => {
         expect(NODE_CATEGORIES.map((c) => c.id)).toContain(definition.category);
       });
 
+      it('puts every setting in exactly one Inspector section, if it has sections', () => {
+        if (!definition.paramGroups) return;
+        const grouped = definition.paramGroups.flatMap((g) => g.params);
+        expect(grouped.sort()).toEqual(definition.params.map((p) => p.id).sort());
+        for (const group of definition.paramGroups) expect(group.params.length).toBeGreaterThan(0);
+      });
+
       it('has help for every socket, setting and option, and none for things it lacks', () => {
         const { help } = definition;
         expect(help.summary.length).toBeGreaterThan(20);

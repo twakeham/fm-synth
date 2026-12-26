@@ -11,7 +11,7 @@ import {
 } from './compiler';
 import { diffGraphs, type PatchOp } from './diff';
 import { compileNoteChain, type CompiledNoteNode } from './noteChain';
-import { fadeOutParam, smoothParam } from './params';
+import { fadeOutParam, resyncRamps, smoothParam } from './params';
 import type { AudioNodeHandle } from './types';
 import { VoicePool, type VoiceStats } from './voicePool';
 
@@ -63,7 +63,7 @@ export const DEFAULT_FADE_TIME = 0.005;
  * on after its keys are released.
  */
 export const NOTE_LOOKAHEAD = 0.075;
-/** Extra wall-clock margin before tearing down faded-out audio nodes (fade lands at 2× fadeTime). */
+/** Extra wall-clock margin before tearing down faded-out audio nodes (teardown waits 2× fadeTime). */
 const TEARDOWN_MARGIN_MS = 30;
 /** Max delay of the loop-breaking DelayNode on feedback edges (only ever 0 or one quantum). */
 const LOOP_DELAY_MAX = 0.01;
@@ -110,6 +110,8 @@ export class AudioGraphRuntime {
           return reporters ? true : null;
         },
         setConnected: (voice, connected) => {
+          // The voice's params weren't evaluated while it was parked.
+          if (connected) resyncRamps(this.ctx);
           for (const { links } of this.edges.values()) {
             for (const link of links)
               if (link.gate?.voice === voice) this.setGateConnected(link, connected);
@@ -326,16 +328,12 @@ export class AudioGraphRuntime {
     }));
     if (!pairs.length || pairs.some((p) => !p.from || !p.to)) return false;
 
-    const now = this.ctx.currentTime;
     const closesLoops = this.registry
       .getPorts(target.node.type)
       ?.inputs.some((p) => p.id === edge.target.port && p.feedback);
     const links = pairs.map(({ from, to, voice, activity }): Link => {
       const gain = new GainNode(this.ctx, { gain: this.fadeTime > 0 ? 0 : edge.amount });
-      if (this.fadeTime > 0) {
-        gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(edge.amount, now + this.fadeTime);
-      }
+      if (this.fadeTime > 0) smoothParam(gain.gain, edge.amount, this.ctx, this.fadeTime);
       let gate: Link['gate'];
       if (activity) {
         gate = { node: new GainNode(this.ctx, { gain: 0 }), activity, voice, connected: false };

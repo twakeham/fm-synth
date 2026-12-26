@@ -7,6 +7,7 @@ import {
   fromNormalized,
   isModulatable,
   modulationAmountSpec,
+  parseParamInput,
   toNormalized,
 } from './params';
 import type { EnumParamSpec, NumberParamSpec } from './types';
@@ -136,5 +137,35 @@ describe('param helpers', () => {
       default: 0.5,
       label: 'Feedback depth',
     });
+  });
+});
+
+describe('parseParamInput', () => {
+  const seconds: NumberParamSpec = { ...linear, min: 0.001, max: 10, unit: 's' };
+
+  it('reads plain numbers in the param unit, clamped to the range', () => {
+    expect(parseParamInput(exp, '880')).toBe(880);
+    expect(parseParamInput(exp, ' 1e3 ')).toBe(1000);
+    expect(parseParamInput(exp, '5')).toBe(20);
+    expect(parseParamInput(linear, '-.5')).toBe(-0.5);
+    expect(parseParamInput(stepped, '0.3')).toBe(0.25);
+  });
+
+  it('accepts displayed units, k and % suffixes', () => {
+    expect(parseParamInput(exp, '2k')).toBe(2000);
+    expect(parseParamInput(exp, '1.5 kHz')).toBe(1500);
+    expect(parseParamInput(exp, '440hz')).toBe(440);
+    expect(parseParamInput(exp, formatParamValue(exp, 2500))).toBe(2500);
+    expect(parseParamInput(seconds, '300 ms')).toBeCloseTo(0.3, 9);
+    expect(parseParamInput(seconds, '2 s')).toBe(2);
+    expect(parseParamInput(stepped, '50%')).toBe(0.5);
+  });
+
+  it('rejects text and units that do not fit', () => {
+    expect(parseParamInput(exp, '')).toBeNull();
+    expect(parseParamInput(exp, 'loud')).toBeNull();
+    expect(parseParamInput(exp, '3 ms')).toBeNull();
+    expect(parseParamInput(exp, '50%')).toBeNull();
+    expect(parseParamInput(seconds, '1 Hz')).toBeNull();
   });
 });

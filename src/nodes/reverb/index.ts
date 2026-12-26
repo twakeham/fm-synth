@@ -21,6 +21,10 @@ export const reverbNode: NodeDefinition = {
     num('damping', 'Damping', 0, 1, 0.5, { modulatable: false }),
     num('mix', 'Mix', 0, 1, 0.3),
   ],
+  paramGroups: [
+    { label: 'Space', params: ['size', 'decay', 'damping'] },
+    { label: 'Mix', params: ['mix'] },
+  ],
   createAudio: createReverbAudio,
   help: reverbHelp,
 };

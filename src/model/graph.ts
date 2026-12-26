@@ -1,4 +1,4 @@
-import type { Graph, GraphEdge, GraphNode, ParamValue, XY } from './types';
+import type { Domain, Graph, GraphEdge, GraphNode, ParamValue, XY } from './types';
 
 /*
  * Immutable graph operations. Each returns a new Graph, or the same Graph
@@ -77,6 +77,29 @@ export function setNodeParam(
       ? node
       : { ...node, params: { ...node.params, [paramId]: value } },
   );
+}
+
+/** Sets a node's display name; blank clears it (back to the type's label). */
+export function setNodeLabel(graph: Graph, nodeId: string, label: string): Graph {
+  const name = label.trim();
+  return updateNode(graph, nodeId, (node) => {
+    if ((node.label ?? '') === name) return node;
+    const next = { ...node };
+    if (name) next.label = name;
+    else delete next.label;
+    return next;
+  });
+}
+
+/** Pins a node's domain; `auto` clears the pin (resolved from the graph). */
+export function setNodeDomain(graph: Graph, nodeId: string, domain: Domain): Graph {
+  return updateNode(graph, nodeId, (node) => {
+    if ((node.domain ?? 'auto') === domain) return node;
+    const next = { ...node };
+    if (domain === 'auto') delete next.domain;
+    else next.domain = domain;
+    return next;
+  });
 }
 
 export function updateNodeData(graph: Graph, nodeId: string, data: Record<string, unknown>): Graph {

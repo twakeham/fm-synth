@@ -42,6 +42,21 @@ describe('graph operations', () => {
     expect(after.edges).toBe(before.edges);
   });
 
+  it('renames nodes, with blank names clearing the label', () => {
+    const named = ops.setNodeLabel(sample(), 'a', '  Carrier ');
+    expect(ops.findNode(named, 'a')?.label).toBe('Carrier');
+    expect(ops.setNodeLabel(named, 'a', 'Carrier')).toBe(named);
+    expect(ops.findNode(ops.setNodeLabel(named, 'a', ' '), 'a')).not.toHaveProperty('label');
+  });
+
+  it('pins node domains, with auto clearing the pin', () => {
+    const pinned = ops.setNodeDomain(sample(), 'a', 'voice');
+    expect(ops.findNode(pinned, 'a')?.domain).toBe('voice');
+    expect(ops.findNode(ops.setNodeDomain(pinned, 'a', 'auto'), 'a')).not.toHaveProperty('domain');
+    const before = sample();
+    expect(ops.setNodeDomain(before, 'a', 'auto')).toBe(before);
+  });
+
   it('adds and removes edges', () => {
     let g = ops.addEdge(sample(), edge('ac', 'a', 'c'));
     expect(() => ops.addEdge(g, edge('ac', 'a', 'c'))).toThrow(/already exists/);

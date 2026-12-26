@@ -97,4 +97,17 @@ describe('uiStore', () => {
     expect(state().leftSidebarWidth).toBe(SIDEBAR_MAX_WIDTH);
     expect(state().rightSidebarOpen).toBe(false);
   });
+
+  it('switches settings saved before the Inspector existed to it once, then keeps the choice', async () => {
+    localStorage.setItem(
+      UI_STORAGE_KEY,
+      JSON.stringify({ state: { rightSidebarView: 'help' }, version: 1 }),
+    );
+    await useUiStore.persist.rehydrate();
+    expect(state().rightSidebarView).toBe('inspector');
+
+    state().showRightSidebarView('help');
+    await useUiStore.persist.rehydrate();
+    expect(state().rightSidebarView).toBe('help');
+  });
 });

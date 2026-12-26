@@ -6,8 +6,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the Help tab follows the selected node, and shows the guide otherwise', async ({ page }) => {
+  await page.getByTestId('right-sidebar-tab-help').click();
   const help = page.getByTestId('right-sidebar-view-help');
-  await expect(page.getByTestId('right-sidebar-tab-help')).toHaveAttribute('aria-selected', 'true');
   await expect(help.getByTestId('help-guide')).toBeVisible();
 
   // New nodes arrive selected.
@@ -27,14 +27,15 @@ test('the Help tab follows the selected node, and shows the guide otherwise', as
   await expect(help.getByTestId('help-param-curve')).toContainText('Natural-sounding');
 });
 
-test('the right sidebar remembers its tab', async ({ page }) => {
-  await page.getByTestId('right-sidebar-tab-inspector').click();
-  await expect(page.getByTestId('right-sidebar-view-inspector')).toContainText('Inspector');
-  await page.reload();
+test('the right sidebar opens on the Inspector and remembers the chosen tab', async ({ page }) => {
   await expect(page.getByTestId('right-sidebar-tab-inspector')).toHaveAttribute(
     'aria-selected',
     'true',
   );
   await page.getByTestId('right-sidebar-tab-help').click();
   await expect(page.getByTestId('help-guide')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('right-sidebar-tab-help')).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('right-sidebar-tab-inspector').click();
+  await expect(page.getByTestId('inspector-empty')).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { clampNumber, formatParamValue, fromNormalized, toNormalized } from '@/model/params';
 import type { NumberParamSpec } from '@/model/types';
 import './Knob.css';
@@ -15,6 +15,8 @@ interface KnobProps {
   onChange: (value: number) => void;
   size?: number;
   showValue?: boolean;
+  /** Scroll to adjust (Shift for fine). Off on the canvas, where the wheel zooms. */
+  wheel?: boolean;
   testId?: string;
 }
 
@@ -34,7 +36,8 @@ const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
 /**
  * Rotary knob. Drag vertically (Shift for fine), double-click to reset,
- * or use arrow/Page/Home/End keys. Exposed as an ARIA slider.
+ * use arrow/Page/Home/End keys, or (with `wheel`) scroll. Exposed as an
+ * ARIA slider.
  */
 export function Knob({
   spec,
@@ -43,9 +46,11 @@ export function Knob({
   onChange,
   size = 20,
   showValue = true,
+  wheel = false,
   testId,
 }: KnobProps) {
   const drag = useRef<{ t: number; y: number } | null>(null);
+  const element = useRef<HTMLDivElement>(null);
   const t = toNormalized(spec, value);
   const start = -SWEEP_DEGREES / 2;
   const angle = start + t * SWEEP_DEGREES;
@@ -82,6 +87,21 @@ export function Knob({
     if (next !== value) onChange(next);
   };
 
+  const onWheel = useEffectEvent((event: WheelEvent) => {
+    if (event.deltaY === 0) return;
+    event.preventDefault();
+    nudge(event.shiftKey ? 0.001 : 0.01, event.deltaY < 0 ? 1 : -1);
+  });
+  // React's wheel listeners are passive, so stopping the sidebar from
+  // scrolling needs a native, non-passive listener.
+  useEffect(() => {
+    const el = element.current;
+    if (!wheel || !el) return;
+    const listener = (event: WheelEvent) => onWheel(event);
+    el.addEventListener('wheel', listener, { passive: false });
+    return () => el.removeEventListener('wheel', listener);
+  }, [wheel]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const small = event.shiftKey ? 0.001 : 0.01;
     switch (event.key) {
@@ -114,7 +134,8 @@ export function Knob({
 
   return (
     <div
-      className="knob nodrag nopan"
+      ref={element}
+      className={`knob nodrag nopan${wheel ? ' nowheel' : ''}`}
       role="slider"
       tabIndex={0}
       aria-label={label}

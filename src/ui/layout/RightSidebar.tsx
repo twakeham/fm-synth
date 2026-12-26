@@ -1,6 +1,7 @@
 import { CircleHelp, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_RIGHT_WIDTH, useUiStore, type RightSidebarView } from '@/state/uiStore';
 import { HelpPanel } from '@/ui/help/HelpPanel';
+import { InspectorPanel } from '@/ui/inspector/InspectorPanel';
 import { ResizeHandle } from './ResizeHandle';
 
 const VIEWS: { id: RightSidebarView; label: string; icon: typeof CircleHelp }[] = [
@@ -58,18 +59,7 @@ export function RightSidebar() {
           aria-label={active.label}
           data-testid={`right-sidebar-view-${view}`}
         >
-          {view === 'help' ? (
-            <HelpPanel />
-          ) : (
-            <div className="empty-state">
-              <SlidersHorizontal size={28} strokeWidth={1.5} aria-hidden="true" />
-              <div>Inspector</div>
-              <div className="empty-state-hint">
-                Coming soon: edit the selected node’s settings here. Meanwhile, the Help tab
-                explains each node.
-              </div>
-            </div>
-          )}
+          {view === 'help' ? <HelpPanel /> : <InspectorPanel />}
         </div>
       </aside>
     </>

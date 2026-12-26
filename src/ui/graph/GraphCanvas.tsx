@@ -50,10 +50,8 @@ function FlowEditor() {
   const showMinimap = useUiStore((s) => s.showMinimap);
   const toggleSnapToGrid = useUiStore((s) => s.toggleSnapToGrid);
   const toggleMinimap = useUiStore((s) => s.toggleMinimap);
-  const { screenToFlowPosition, getNodes, getViewport, setViewport } = useReactFlow<
-    SynthFlowNode,
-    TypedFlowEdge
-  >();
+  const { screenToFlowPosition, getNode, getNodes, getViewport, setViewport, setCenter } =
+    useReactFlow<SynthFlowNode, TypedFlowEdge>();
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const placeNode = useCallback(
@@ -129,9 +127,28 @@ function FlowEditor() {
         }
         return result;
       },
+      revealNode: (id) => {
+        const node = getNode(id);
+        if (!node) return;
+        const width = node.measured?.width ?? NODE_WIDTH;
+        const height = node.measured?.height ?? NODE_WIDTH;
+        void setCenter(node.position.x + width / 2, node.position.y + height / 2, {
+          zoom: getViewport().zoom,
+          duration: 200,
+        });
+      },
     });
     return () => setEditorApi(null);
-  }, [getNodes, getViewport, placeNode, screenToFlowPosition, setViewport, store]);
+  }, [
+    getNode,
+    getNodes,
+    getViewport,
+    placeNode,
+    screenToFlowPosition,
+    setCenter,
+    setViewport,
+    store,
+  ]);
 
   const isValidConnection = useCallback(
     (connection: Connection | Edge) => {

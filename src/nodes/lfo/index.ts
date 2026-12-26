@@ -41,6 +41,10 @@ export const lfoNode: NodeDefinition = {
       'global',
     ),
   ],
+  paramGroups: [
+    { label: 'Wave', params: ['shape', 'rate', 'depth', 'bipolar'] },
+    { label: 'Polyphony', params: ['domain'] },
+  ],
   domainParam: 'domain',
   createAudio: createLfoAudio,
   worklets: [workletUrl],

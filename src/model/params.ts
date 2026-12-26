@@ -102,3 +102,28 @@ export function formatParamValue(spec: ParamSpec, value: ParamValue): string {
   const text = v.toFixed(decimals);
   return unit ? `${text} ${unit}` : text;
 }
+
+const NUMBER_INPUT = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-z%]*)$/i;
+
+/**
+ * Parses typed input for a number param: plain numbers are in the param's
+ * unit; also accepts what `formatParamValue` shows (`2.00 kHz`, `300 ms`), a
+ * `k` suffix (`2k` = 2000), and `%` for unitless 0–1 params. Clamped to the
+ * range; null when it isn't a number or the unit doesn't fit.
+ */
+export function parseParamInput(spec: NumberParamSpec, text: string): number | null {
+  const match = NUMBER_INPUT.exec(text.trim());
+  if (!match) return null;
+  const value = Number(match[1]);
+  const suffix = match[2]!.toLowerCase();
+  const unit = (spec.unit ?? '').toLowerCase();
+  const scale = (() => {
+    if (suffix === '' || suffix === unit) return 1;
+    if (suffix === 'k' || (unit === 'hz' && suffix === 'khz')) return 1000;
+    if (unit === 's' && suffix === 'ms') return 0.001;
+    if (suffix === '%' && unit === '' && spec.min >= -1 && spec.max <= 1) return 0.01;
+    return null;
+  })();
+  if (scale === null || !Number.isFinite(value)) return null;
+  return clampNumber(spec, value * scale);
+}

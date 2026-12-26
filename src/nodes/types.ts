@@ -65,6 +65,13 @@ export interface NodeDefinition {
   inputs: readonly PortSpec[];
   outputs: readonly PortSpec[];
   params: readonly ParamSpec[];
+  /**
+   * Named sections for the Inspector, in order; each param in exactly one.
+   * Omitted for nodes with few params (one untitled section).
+   */
+  paramGroups?: readonly ParamGroup[];
+  /** The node only makes sense in its default domain (Output, Scope): no Polyphony choice. */
+  domainLocked?: boolean;
   /** At most one per patch. */
   singleton?: boolean;
   /** Which canvas component renders the node. Defaults to `synth`. */
@@ -94,6 +101,11 @@ export interface NodeDefinition {
   createNoteProcessor?: NoteProcessorFactory;
   /** Help-tab text (right sidebar). */
   help: NodeHelp;
+}
+
+export interface ParamGroup {
+  label: string;
+  params: readonly string[];
 }
 
 export interface NodeBodyProps {

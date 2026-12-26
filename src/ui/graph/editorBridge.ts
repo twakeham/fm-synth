@@ -6,6 +6,8 @@ import type { AddNodeResult } from '@/state/patchStore';
  */
 export interface EditorApi {
   addNodeAtCenter: (type: string) => AddNodeResult;
+  /** Pans (keeping the zoom) so the node is centred in view. */
+  revealNode: (id: string) => void;
 }
 
 let current: EditorApi | null = null;

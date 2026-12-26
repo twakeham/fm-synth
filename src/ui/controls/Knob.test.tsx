@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { NumberParamSpec } from '@/model/types';
@@ -10,10 +10,12 @@ function ControlledKnob({
   onChange,
   initial = 0.5,
   s = spec,
+  wheel = false,
 }: {
   onChange?: (v: number) => void;
   initial?: number;
   s?: NumberParamSpec;
+  wheel?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   return (
@@ -21,6 +23,7 @@ function ControlledKnob({
       spec={s}
       value={value}
       label="Level"
+      wheel={wheel}
       onChange={(v) => {
         setValue(v);
         onChange?.(v);
@@ -90,5 +93,24 @@ describe('Knob', () => {
     fireEvent.keyDown(knob(), { key: 'ArrowDown' });
     fireEvent.keyDown(knob(), { key: 'ArrowDown' });
     expect(onChange).toHaveBeenLastCalledWith(-1);
+  });
+
+  it('scrolls when the wheel is enabled (Shift for fine), and stops the page scrolling', () => {
+    render(<ControlledKnob wheel />);
+    const up = new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true });
+    act(() => {
+      knob().dispatchEvent(up);
+    });
+    expect(value()).toBeCloseTo(0.51, 6);
+    expect(up.defaultPrevented).toBe(true);
+    fireEvent.wheel(knob(), { deltaY: 100, shiftKey: true });
+    expect(value()).toBeCloseTo(0.509, 6);
+  });
+
+  it('ignores the wheel by default (it zooms the canvas)', () => {
+    const onChange = vi.fn();
+    render(<ControlledKnob onChange={onChange} />);
+    fireEvent.wheel(knob(), { deltaY: -100 });
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

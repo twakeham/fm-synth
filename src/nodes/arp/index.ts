@@ -43,6 +43,10 @@ export const arpNode: NodeDefinition = {
     toggle('latch', 'Latch', false),
   ],
   Body: ArpBody,
+  paramGroups: [
+    { label: 'Pattern', params: ['mode', 'octaves', 'latch'] },
+    { label: 'Timing', params: ['bpm', 'division', 'gate'] },
+  ],
   bodyLabel: 'pattern preview',
   noteInput: 'in',
   createNoteProcessor: createArpProcessor,

@@ -26,6 +26,10 @@ export const envelopeNode: NodeDefinition = {
   outputs: [port('out', 'Out', 'control')],
   params: ENVELOPE_PARAMS,
   Body: EnvelopeBody,
+  paramGroups: [
+    { label: 'Stages', params: ['attack', 'decay', 'sustain', 'release'] },
+    { label: 'Response', params: ['curve', 'velocitySens'] },
+  ],
   bodyLabel: 'envelope graph',
   worklets: [workletUrl],
   createAudio: createEnvelopeAudio,

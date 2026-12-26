@@ -12,6 +12,7 @@ export const outputNode: NodeDefinition = {
   icon: Speaker,
   keywords: ['speakers', 'master', 'destination', 'out'],
   defaultDomain: 'global',
+  domainLocked: true,
   singleton: true,
   inputs: [port('in', 'In', 'audio')],
   outputs: [],

@@ -74,4 +74,42 @@ describe('voice parking', () => {
     });
     expect(peak(note!.subarray(0, Math.round(0.02 * SR)))).toBeCloseTo(0.1, 2);
   });
+
+  it('follows a param change made just before a parked voice plays, mid-glide', async () => {
+    // Reference: the same patch with the VCA pinned Shared, so it is never parked.
+    const graph = (gain: number, domain?: 'global') =>
+      mergeGraphs(noteInput(), {
+        nodes: [
+          testNode('operator', 'op'),
+          { ...testNode('gain', 'vca', { gain }), ...(domain ? { domain } : {}) },
+          unityOutput(),
+        ],
+        edges: [
+          wire('kb.pitch', 'op.pitch'),
+          wire('op.out', 'vca.in'),
+          wire('kb.velocity', 'vca.gain', 1),
+          wire('vca.out', 'out.in'),
+        ],
+      });
+    // 10 ms steps: Gain 1 → 0 at step 5, the note 10 ms later at step 6.
+    const render = async (domain?: 'global') => {
+      const steps = [...Array.from({ length: 6 }, () => []), [noteOn(60, 0.1)], [], [], [], []];
+      const rendered = await renderNoteSteps(graph(1, domain), steps, {
+        stepSeconds: 0.01,
+        skipSeconds: 0,
+        onStep: (runtime, step) => {
+          if (step === 5) runtime.update(graph(0, domain));
+        },
+      });
+      const note = Float32Array.from(rendered.slice(6).flatMap((s) => [...s]));
+      return Array.from({ length: 10 }, (_, k) =>
+        peak(note.subarray(Math.round(k * 0.005 * SR), Math.round((k + 1) * 0.005 * SR))),
+      );
+    };
+    const [parked, reference] = [await render(), await render('global')];
+    // Mid-glide and after it, the voice matches the never-parked reference.
+    for (let k = 0; k < parked.length; k++) {
+      expect(parked[k]).toBeCloseTo(reference[k]!, 2);
+    }
+  });
 });

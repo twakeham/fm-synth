@@ -32,10 +32,7 @@ export const createReverbAudio: AudioFactory = ({ ctx }, params) => {
     channels.forEach((data, i) => buffer.copyToChannel(data as Float32Array<ArrayBuffer>, i));
     const convolver = new ConvolverNode(ctx, { buffer, disableNormalization: true });
     const level = new GainNode(ctx, { gain: fadeIn ? 0 : 1 });
-    if (fadeIn) {
-      level.gain.setValueAtTime(0, ctx.currentTime);
-      level.gain.linearRampToValueAtTime(1, ctx.currentTime + CROSSFADE_SECONDS);
-    }
+    if (fadeIn) smoothParam(level.gain, 1, ctx, CROSSFADE_SECONDS);
     input.connect(convolver).connect(level).connect(mix.wet);
     return { convolver, level };
   };
@@ -47,9 +44,7 @@ export const createReverbAudio: AudioFactory = ({ ctx }, params) => {
     pending = undefined;
     const old = current;
     current = build(true);
-    old.level.gain.cancelScheduledValues(ctx.currentTime);
-    old.level.gain.setValueAtTime(old.level.gain.value, ctx.currentTime);
-    old.level.gain.linearRampToValueAtTime(0, ctx.currentTime + CROSSFADE_SECONDS);
+    smoothParam(old.level.gain, 0, ctx, CROSSFADE_SECONDS);
     retired.add(old);
     setTimeout(() => {
       if (!retired.delete(old)) return; // already disposed

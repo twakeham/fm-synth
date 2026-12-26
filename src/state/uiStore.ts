@@ -80,7 +80,7 @@ export const DEFAULT_LAYOUT: LayoutState = {
   bottomPanelHeight: DEFAULT_BOTTOM_HEIGHT,
   leftSidebarView: 'nodes',
   // Help until the Inspector has content (Phase 6).
-  rightSidebarView: 'help',
+  rightSidebarView: 'inspector',
   bottomPanelView: 'keyboard',
 };
 
@@ -133,8 +133,13 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: UI_STORAGE_KEY,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      // v2: the Inspector became the default right-sidebar tab (it was a placeholder before).
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<PersistedUiState>;
+        return version < 2 ? { ...p, rightSidebarView: 'inspector' } : p;
+      },
       partialize: (s): PersistedUiState => ({
         leftSidebarOpen: s.leftSidebarOpen,
         rightSidebarOpen: s.rightSidebarOpen,

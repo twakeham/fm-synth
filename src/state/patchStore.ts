@@ -3,7 +3,7 @@ import * as ops from '@/model/graph';
 import { createId } from '@/model/ids';
 import { clampNumber, coerceParamValue } from '@/model/params';
 import { createPatchDoc } from '@/model/patch';
-import type { Graph, ParamValue, PatchDoc, XY } from '@/model/types';
+import type { Domain, Graph, ParamValue, PatchDoc, XY } from '@/model/types';
 import {
   validateConnection,
   type ConnectionCheck,
@@ -50,6 +50,10 @@ export interface PatchState {
   setEdgeAmount: (edgeId: string, amount: number) => void;
   setParam: (nodeId: string, paramId: string, value: ParamValue) => void;
   setNodeData: (nodeId: string, data: Record<string, unknown>) => void;
+  /** Renames a node on the canvas; blank restores the type's name. */
+  setNodeLabel: (nodeId: string, label: string) => void;
+  /** Pins a node to Shared (global) or Per voice; `auto` follows the graph. */
+  setNodeDomain: (nodeId: string, domain: Domain) => void;
   setSelection: (selection: Selection) => void;
   setViewport: (viewport: Viewport) => void;
   rename: (name: string) => void;
@@ -202,6 +206,10 @@ export function createPatchStore(
       },
 
       setNodeData: (nodeId, data) => updateGraph((g) => ops.updateNodeData(g, nodeId, data)),
+
+      setNodeLabel: (nodeId, label) => updateGraph((g) => ops.setNodeLabel(g, nodeId, label)),
+
+      setNodeDomain: (nodeId, domain) => updateGraph((g) => ops.setNodeDomain(g, nodeId, domain)),
 
       setSelection: (selection) => set({ selection }),
 

@@ -54,6 +54,11 @@ export const operatorNode: NodeDefinition = {
       description: 'Self-modulation amount; its input may close a feedback loop.',
     }),
   ],
+  paramGroups: [
+    { label: 'Tuning', params: ['mode', 'ratio', 'frequency', 'detune'] },
+    { label: 'Tone', params: ['waveform', 'feedback'] },
+    { label: 'Output', params: ['level'] },
+  ],
   createAudio: createOperatorAudio,
   worklets: [workletUrl],
   help: operatorHelp,

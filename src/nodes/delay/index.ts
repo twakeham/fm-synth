@@ -30,6 +30,10 @@ export const delayNode: NodeDefinition = {
     num('tone', 'Tone', 200, 20000, 8000, { unit: 'Hz', curve: 'exponential' }),
     num('mix', 'Mix', 0, 1, 0.3),
   ],
+  paramGroups: [
+    { label: 'Echo', params: ['stereo', 'time', 'feedback', 'tone'] },
+    { label: 'Mix', params: ['mix'] },
+  ],
   createAudio: createDelayAudio,
   help: delayHelp,
 };

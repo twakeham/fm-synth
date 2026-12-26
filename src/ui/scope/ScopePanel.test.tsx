@@ -41,7 +41,7 @@ describe('ScopePanel', () => {
 
   it('offers to add a Scope node when the patch has none', async () => {
     const addNodeAtCenter = vi.fn();
-    bridge.setEditorApi({ addNodeAtCenter });
+    bridge.setEditorApi({ addNodeAtCenter, revealNode: vi.fn() });
     try {
       const user = renderPanel(createPatchStore());
       await user.click(screen.getByRole('button', { name: 'Add Scope node' }));

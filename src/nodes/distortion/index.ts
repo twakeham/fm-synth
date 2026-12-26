@@ -28,6 +28,10 @@ export const distortionNode: NodeDefinition = {
     num('drive', 'Drive', 1, 100, 4, { curve: 'exponential' }),
     num('mix', 'Mix', 0, 1, 1),
   ],
+  paramGroups: [
+    { label: 'Drive', params: ['curve', 'drive'] },
+    { label: 'Mix', params: ['mix'] },
+  ],
   createAudio: createDistortionAudio,
   help: distortionHelp,
 };

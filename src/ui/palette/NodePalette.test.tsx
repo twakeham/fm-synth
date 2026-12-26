@@ -69,7 +69,7 @@ describe('NodePalette', () => {
 
   it('adds the clicked node through the editor bridge', async () => {
     const addNodeAtCenter = vi.fn();
-    bridge.setEditorApi({ addNodeAtCenter });
+    bridge.setEditorApi({ addNodeAtCenter, revealNode: vi.fn() });
     try {
       const { user } = renderPalette();
       await user.click(item('lfo'));

@@ -374,13 +374,16 @@ Built in steps: 4a mono keyboard, 4b ADSR, 4c polyphony ✅, 4d Web MIDI and pre
 
 Phase 5 is complete: every source, modulator and utility node now makes sound. Effects (Delay, Reverb, Distortion) remain "No sound yet" until Phase 7.
 
-## Phase 6 — Inspector, controls & visualisers
+## Phase 6 — Inspector, controls & visualisers ✅
 
-- Right sidebar inspector: grouped params for the selected node, with a numeric entry, unit display, modulation list (incoming edges with amount knobs), and a domain selector.
-- Knob/slider controls: fine drag, double-click reset, type-in, scroll wheel, accessible (ARIA slider).
-- Scope/Spectrum node: canvas rendering in the node body and a larger view in the inspector. Throttled with rAF and paused when not visible.
-- 🧪 Knob interactions (RTL), inspector renders params from the definition, edge amount editing.
-- 🌐 Select a node, edit params in the inspector, and check that both the node UI and the audio follow. The scope canvas is non-empty while a note is held.
+- Decisions: the Inspector is the default right-dock tab (one-time UI-settings migration, then the choice is remembered); settings in **named sections** per node; knob + **typed value** field, with the scroll wheel on Inspector knobs only (canvas wheel stays zoom); sections for **modulation**, **connections**, **polyphony** and **rename**; Scope nodes **link to the Scope panel** rather than embedding a second large view.
+- **Inspector** (`src/ui/inspector/InspectorPanel.tsx`, DESIGN §7.1): editable name; Polyphony (Auto shows what it resolves to); settings by section with a **?** for each setting's help; modulation wires under each setting with depth knob/field, jump and disconnect; Connections for every signal socket (FM wires show their index); wire view; multiple-selection message.
+- **Model/registry:** `NodeDefinition.paramGroups` (Operator, Envelope, LFO, Arpeggiator, Delay, Reverb, Distortion; the rest use one section) and `domainLocked` (Output, Scope); `parseParamInput`; graph ops and store actions `setNodeLabel` / `setNodeDomain`; `EditorApi.revealNode`.
+- **Controls:** `NumberField` (typed entry, invalid input flagged); `Knob` gets an opt-in `wheel` (non-passive native listener via `useEffectEvent`).
+- **Audio fix (from the full e2e run):** a knob change less than 30 ms before a parked voice played still started that voice at the old value, because Chromium restarts in-progress automation from a stale value when a node starts rendering again. `smoothParam` is now a linear ramp anchored at a value it tracks itself, and unparking re-anchors ramps in progress (`resyncRamps`). A DSP test compares a parked voice against a never-parked reference, window by window.
+- Scope/Spectrum in the node body and the bottom Scope panel were already built (rAF-throttled, paused when hidden).
+- 🧪 `parseParamInput` (units, k, %, clamping, rejects); label/domain graph ops; UI-settings migration; NumberField (Enter, invalid, blur, Escape); Knob wheel; Inspector sections, editing, help toggle, modulation depth/jump/disconnect, connections and FM index, polyphony pin and where it's hidden, rename, wire view, Scope button. Registry: every param in exactly one section.
+- 🌐 Typed Ratio 2 moves the canvas knob and the sound to 880 Hz; wheel adjusts an Inspector knob; rename updates the canvas title; modulation depth edited in the Inspector moves the canvas pill with only a `setEdgeAmount` op, and its source link jumps to the LFO; Per voice silences a drone and Auto restores it; Scope opens in the Scope panel. Help spec updated for the new default tab.
 
 ## Phase 7 — Effects & global processing ✅
 
@@ -411,7 +414,7 @@ Phase 5 is complete: every source, modulator and utility node now makes sound. E
 - **Inner loops:** an interpolated sine table in the operator and LFO, no per-sample division, PolyBLEP step only for saw/square, and an idle fast path in the envelope. Per-sample operator cost went from 63 to 17 ns; 100 LFOs from 0.9× to 4.4×.
 - **Budgets:** `pnpm bench` prints a table and fails if a budget is missed. Budgets are ~60% of quiet-machine results, because a busy desktop moved results by 30%+. The key one: all 8 voices busy with 6 ops and effects must render faster than realtime (measured ~1.7×).
 - **Overload warning:** browsers don't expose audio-thread load, so a true CPU meter isn't possible. The engine instead detects the audio clock falling behind the wall clock and the status bar shows **Audio overloaded**. Checked by hand with a 400-operator patch (warning) and a 20-operator one (none).
-- Found by e2e: Chromium evaluates `setTargetAtTime` sample by sample, so a knob change made while voices were parked played at the old value for ~20 ms when they reconnected. `smoothParam` now lands on the exact value after 8 time constants. The e2e theme test also now waits for the shell to render.
+- Found by e2e: Chromium doesn't evaluate AudioParam automation on nodes it isn't rendering, so a knob change made while voices were parked played at the old value when they reconnected. Fixed in Phase 6 (it was still flaky under load): `smoothParam` uses an anchored linear ramp whose start value it tracks itself, and unparking calls `resyncRamps` to re-anchor ramps in progress. The e2e theme test also now waits for the shell to render.
 - Tried and dropped: an `activity` param that made free voices' worklets output zeros. Parking makes it redundant (a free voice is rendered for only ~20 ms).
 - 🧪 `OverloadMonitor` windows and hysteresis; StatusBar warning.
 - 🔊 Idle voices render ≥ 8× faster than busy ones (ratio, so machine-independent); a parked voice plays again identically; a param changed while parked applies from the voice's first sample. Existing polyphony, note-chain and example tests unchanged.
