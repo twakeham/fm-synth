@@ -59,6 +59,14 @@
     var(--shadow-s);
 }
 
+/* Pointed at from elsewhere (e.g. a connection hovered in the Inspector). */
+.synth-node.is-highlighted {
+  border-color: var(--node-highlight);
+  box-shadow:
+    0 0 0 2px var(--node-highlight),
+    0 0 14px color-mix(in srgb, var(--node-highlight) 55%, transparent);
+}
+
 .synth-node.is-unknown {
   padding: 10px;
   color: var(--text-error);

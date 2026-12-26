@@ -42,6 +42,8 @@
   --port-gate: #e5678a;
   --port-pitch: #f0a35e;
   --port-notes: #e3c44f;
+  /* Highlighted canvas node: distinct from the selection accent and every port colour. */
+  --node-highlight: #4fa8ff;
   --comment-accent: #f0a35e;
 
   --scope-1: #7f6df2;

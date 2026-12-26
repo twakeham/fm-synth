@@ -1,5 +1,5 @@
 import { CircleHelp, Link2Off, SlidersHorizontal, SquareActivity } from 'lucide-react';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useStore } from 'zustand';
 import { compileGraph, type CompiledGraph } from '@/audio/compiler';
 import { isModulatable } from '@/model/params';
@@ -49,16 +49,40 @@ interface EdgeRowProps {
   other: 'source' | 'target';
 }
 
-/** One wire: the node at its other end (click to jump to it), its depth if it has one, and disconnect. */
+/** Highlights a canvas node while the pointer or focus is on an element; clears it on unmount. */
+function useHighlightNode(nodeId: string) {
+  const setHighlighted = useUiStore((s) => s.setHighlightedNode);
+  const clear = () => {
+    if (useUiStore.getState().highlightedNodeId === nodeId) setHighlighted(null);
+  };
+  useEffect(
+    () => () => {
+      if (useUiStore.getState().highlightedNodeId === nodeId) setHighlighted(null);
+    },
+    [nodeId, setHighlighted],
+  );
+  return {
+    onMouseEnter: () => setHighlighted(nodeId),
+    onMouseLeave: clear,
+    onFocus: () => setHighlighted(nodeId),
+    onBlur: clear,
+  };
+}
+
+/**
+ * One wire: the node at its other end (click to jump to it; hover highlights
+ * it on the canvas), its depth if it has one, and disconnect.
+ */
 function EdgeRow({ store, graph, edge, other }: EdgeRowProps) {
   const ref = edge[other];
+  const highlight = useHighlightNode(ref.node);
   const name = `${nodeName(graph, ref.node)} › ${portLabel(graph, ref, other === 'source' ? 'output' : 'input')}`;
   const target = graph.nodes.find((n) => n.id === edge.target.node);
   const amountSpec = target && nodeRegistry.getAmountSpec(target.type, edge.target.port);
   const amount = edge.amount ?? amountSpec?.default ?? 1;
   const setAmount = (value: number) => store.getState().setEdgeAmount(edge.id, value);
   return (
-    <li className="inspector-edge" data-testid={`inspector-edge-${edge.id}`}>
+    <li className="inspector-edge" data-testid={`inspector-edge-${edge.id}`} {...highlight}>
       <div className="inspector-edge-line">
         <span className="inspector-muted" aria-hidden="true">
           {other === 'source' ? '←' : '→'}

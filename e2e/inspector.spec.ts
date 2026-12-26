@@ -80,7 +80,11 @@ test('edits modulation depth from the setting it modulates', async ({ page }) =>
     'setEdgeAmount',
   ]);
 
-  // Its name jumps to the LFO.
+  // Hovering it highlights the LFO on the canvas; its name jumps there.
+  await row.hover();
+  await expect(nodeEl(page, lfo).locator('.synth-node')).toHaveClass(/is-highlighted/);
+  await page.mouse.move(5, 5);
+  await expect(nodeEl(page, lfo).locator('.synth-node')).not.toHaveClass(/is-highlighted/);
   await row.getByRole('button', { name: 'LFO › Out', exact: true }).click();
   await expect(inspector(page).getByRole('textbox', { name: 'Node name' })).toHaveAttribute(
     'placeholder',

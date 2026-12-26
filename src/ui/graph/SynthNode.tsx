@@ -5,6 +5,7 @@ import { isModulatable } from '@/model/params';
 import type { ParamSpec, ParamValue, PortSpec } from '@/model/types';
 import { nodeRegistry } from '@/nodes/registry';
 import { usePatch, usePatchStoreApi } from '@/state/patchStores';
+import { useUiStore } from '@/state/uiStore';
 import { Knob } from '@/ui/controls/Knob';
 import type { SynthFlowNode } from './flowAdapter';
 
@@ -54,6 +55,7 @@ function ParamControl({ spec, value, label, onChange }: ParamControlProps) {
 
 export const SynthNode = memo(function SynthNode({ id, data, selected }: NodeProps<SynthFlowNode>) {
   const store = usePatchStoreApi();
+  const highlighted = useUiStore((s) => s.highlightedNodeId === id);
   const { node } = data;
   const definition = nodeRegistry.get(node.type);
   // A string key keeps the selector stable so unrelated graph edits don't re-render.
@@ -82,7 +84,7 @@ export const SynthNode = memo(function SynthNode({ id, data, selected }: NodePro
 
   return (
     <div
-      className={`synth-node category-${definition.category} type-${node.type}${selected ? ' is-selected' : ''}`}
+      className={`synth-node category-${definition.category} type-${node.type}${selected ? ' is-selected' : ''}${highlighted ? ' is-highlighted' : ''}`}
       style={definition.width ? { width: definition.width } : undefined}
       data-testid={`node-${node.type}`}
       data-node-id={id}

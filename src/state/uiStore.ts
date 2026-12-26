@@ -50,6 +50,9 @@ type PersistedUiState = LayoutState &
 
 export interface UiState extends PersistedUiState {
   commandPaletteOpen: boolean;
+  /** Canvas node to highlight, e.g. while its connection is hovered in the Inspector (not persisted). */
+  highlightedNodeId: string | null;
+  setHighlightedNode: (id: string | null) => void;
   toggleLeftSidebar: () => void;
   toggleRightSidebar: () => void;
   toggleBottomPanel: () => void;
@@ -102,6 +105,7 @@ export const useUiStore = create<UiState>()(
       scopePanel: DEFAULT_SCOPE_PANEL,
       keyboardOctave: DEFAULT_KEYBOARD_OCTAVE,
       commandPaletteOpen: false,
+      highlightedNodeId: null,
       toggleLeftSidebar: () => set((s) => ({ leftSidebarOpen: !s.leftSidebarOpen })),
       toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
       toggleBottomPanel: () => set((s) => ({ bottomPanelOpen: !s.bottomPanelOpen })),
@@ -129,6 +133,7 @@ export const useUiStore = create<UiState>()(
           ),
         }),
       setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+      setHighlightedNode: (id) => set({ highlightedNodeId: id }),
       resetLayout: () => set({ ...DEFAULT_LAYOUT }),
     }),
     {

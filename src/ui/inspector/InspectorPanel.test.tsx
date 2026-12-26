@@ -46,7 +46,10 @@ function setup() {
 const user = () => userEvent.setup();
 const param = (id: string) => within(screen.getByTestId(`inspector-param-${id}`));
 
-afterEach(() => bridge.setEditorApi(null));
+afterEach(() => {
+  bridge.setEditorApi(null);
+  useUiStore.setState({ highlightedNodeId: null });
+});
 
 describe('InspectorPanel', () => {
   it('asks for a selection, and for one node when several are selected', () => {
@@ -119,6 +122,28 @@ describe('InspectorPanel', () => {
       }),
     );
     expect(state().doc.graph.edges.some((e) => e.id === lfoEdge)).toBe(false);
+  });
+
+  it('highlights the node at the other end of a hovered or focused connection', async () => {
+    const { select, ids, lfoEdge } = setup();
+    const highlighted = () => useUiStore.getState().highlightedNodeId;
+    select([ids.op]);
+    const u = user();
+    const row = screen.getByTestId(`inspector-edge-${lfoEdge}`);
+    await u.hover(row);
+    expect(highlighted()).toBe(ids.lfo);
+    await u.unhover(row);
+    expect(highlighted()).toBeNull();
+
+    act(() =>
+      within(row)
+        .getByRole('button', { name: /^LFO › Out$/ })
+        .focus(),
+    );
+    expect(highlighted()).toBe(ids.lfo);
+    // Disconnecting removes the row: the highlight goes with it.
+    await u.click(within(row).getByRole('button', { name: 'Disconnect LFO › Out' }));
+    expect(highlighted()).toBeNull();
   });
 
   it('lists signal connections, including the FM index of FM wires', async () => {

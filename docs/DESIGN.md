@@ -343,6 +343,7 @@ e2e tests use these to check behaviour instead of pixels. Playwright runs Chromi
     - **Polyphony:** Auto / Shared / Per voice, pinning `node.domain`. Auto shows what it resolves to (from `compileGraph`). Hidden for nodes with their own choice (LFO Mode via `domainParam`), `domainLocked` nodes (Output, Scope) and the Voices node.
     - **Settings** in the definition's `paramGroups` sections (e.g. Operator: Tuning / Tone / Output), or one "Settings" section. Numbers get a knob plus a typed field (`parseParamInput`: `2k`, `440 Hz`, `300 ms`, `50%`; Enter or leaving applies, Escape cancels, clamped to range). Enums get a select, booleans a checkbox. A **?** per setting shows its Help text inline.
     - **Modulation:** under each setting, the wires into its socket: the source (click to select it and centre the canvas on it via `EditorApi.revealNode`), a depth knob and field, and disconnect.
+    - Hovering or focusing a wire highlights the node at its other end on the canvas (`uiStore.highlightedNodeId` → `.synth-node.is-highlighted`, a blue `--node-highlight` border and glow, distinct from the purple selection and every port colour).
     - **Connections:** every signal socket with its wires, the same way. FM wires show their FM index there.
     - Scope nodes get an "Open in Scope panel" button. A selected wire shows both ends and its depth. Several selected nodes ask for one.
     - Inspector knobs respond to the scroll wheel (Shift for fine) with a non-passive listener, so the sidebar doesn't scroll; canvas knobs don't (the wheel zooms the canvas).
